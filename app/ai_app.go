@@ -244,6 +244,19 @@ func aiPrompt(r AIRequest, text string) (string, string) {
 			"A skill is a SKILL.md: YAML front matter with name (lower case, digits and dashes), description (what it does and when to use it - the words a user would say; the agent sees only this until it loads the skill) and, when it is for certain platforms, device-types (e.g. EXOS, VOSS, Cisco IOS), then Markdown: a title and numbered steps with the exact commands for each platform, what to check after each, when to ask the user, and how to undo. " +
 			"Never put passwords, keys or communities in a skill: name the session or account instead. Answer with the whole SKILL.md in one ```markdown block and nothing else."
 		return sys, "The procedure: " + strings.TrimSpace(r.Question) + "\n\n" + text
+	case "apiflow":
+		sys := "You design API test flows for Termwright's API client, which works like Postman. Scripts are JavaScript (ES5.1 plus arrow functions, const and let; no require, no async, no fetch). " + pmReference +
+			"\nFrom the OpenAPI part you are given (one group of operations), write the ordered requests of a test flow that a collection runner runs top to bottom: " +
+			"for each resource that can be created: create it (a valid body built from the schema, required fields filled with clear test values such as tw-test-<something>), retrieve it by its id, list and check it is there, update it and retrieve it again to check the change, delete it and retrieve it to expect 404 (or the code the document gives); " +
+			"then one or two negative checks (a missing required field or a wrong type gives a 4xx). For read-only operations: retrieve and list, checking the status, the shape of the body (its required fields and types) and the response time. " +
+			"Chain values: in the tests of the request that creates something, keep its id with pm.collectionVariables.set(\"<group>_<name>\", ...) and use {{<group>_<name>}} in the URLs and bodies after it; never invent ids. " +
+			"URLs are {{baseUrl}} followed by the path, with path parameters as {{name}} (or the kept variable). Use only operations in the document. Every request has pm.test checks with clear names for what it expects (its own status code first); do not wrap checks in if blocks. " +
+			"Answer with JSON only, in one ```json block: {\"requests\":[{\"name\":\"...\",\"method\":\"POST\",\"url\":\"{{baseUrl}}/...\",\"headers\":[{\"key\":\"Content-Type\",\"value\":\"application/json\"}],\"body\":\"raw JSON text, or empty\",\"preScript\":\"\",\"tests\":\"...\"}]}"
+		q := strings.TrimSpace(r.Question)
+		if q != "" {
+			q = "\nAlso: " + q
+		}
+		return sys, "The group: " + r.DeviceType + q + "\n\nThe OpenAPI part:\n```yaml\n" + text + "\n```"
 	case "apiscript", "apiprescript":
 		what := "test script (runs on the answer)"
 		if r.Kind == "apiprescript" {

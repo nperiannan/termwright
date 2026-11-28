@@ -199,3 +199,145 @@ func MergeRequests(c Collection, fresh []Request) (Collection, int) {
 	}
 	return c, n
 }
+
+// SpecSubset is the part of a document for one tag ("" = the operations without a tag): its
+// operations and the components they use (followed through $ref), so the AI reads only that.
+func SpecSubset(text, tag string) (string, int, error) {
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(strings.TrimSpace(text)), &doc); err != nil || doc == nil {
+		return "", 0, errors.New("not an OpenAPI or Swagger document")
+	}
+	paths, _ := doc["paths"].(map[string]any)
+	keep := map[string]any{}
+	n := 0
+	for p, v := range paths {
+		item, _ := v.(map[string]any)
+		out := map[string]any{}
+		for k, x := range item {
+			op, ok := x.(map[string]any)
+			if !ok || !isMethod(k) {
+				if k == "parameters" {
+					out[k] = x
+				}
+				continue
+			}
+			first := ""
+			if tags, _ := op["tags"].([]any); len(tags) > 0 {
+				first = fmt.Sprint(tags[0])
+			}
+			if first == tag {
+				out[k] = op
+				n++
+			}
+		}
+		if len(out) > 0 && (len(out) > 1 || out["parameters"] == nil) {
+			keep[p] = out
+		}
+	}
+	if n == 0 {
+		return "", 0, fmt.Errorf("no operations tagged %q", tag)
+	}
+	sub := map[string]any{"paths": keep}
+	for _, k := range []string{"openapi", "swagger", "info", "servers", "basePath", "host", "schemes", "consumes", "produces", "security", "securityDefinitions"} {
+		if doc[k] != nil {
+			sub[k] = doc[k]
+		}
+	}
+	// the components (or Swagger definitions) reached from those operations
+	refs := map[string]bool{}
+	var walk func(any)
+	walk = func(x any) {
+		switch t := x.(type) {
+		case map[string]any:
+			for k, v := range t {
+				if k == "$ref" {
+					if s, ok := v.(string); ok && !refs[s] {
+						refs[s] = true
+						walk(lookupRef(doc, s))
+					}
+					continue
+				}
+				walk(v)
+			}
+		case []any:
+			for _, v := range t {
+				walk(v)
+			}
+		}
+	}
+	walk(keep)
+	for r := range refs {
+		parts := strings.Split(strings.TrimPrefix(r, "#/"), "/")
+		if len(parts) < 2 || strings.HasPrefix(r, "http") {
+			continue
+		}
+		var dst = sub
+		for i, p := range parts[:len(parts)-1] {
+			next, _ := dst[p].(map[string]any)
+			if next == nil {
+				next = map[string]any{}
+				dst[p] = next
+			}
+			dst = next
+			_ = i
+		}
+		dst[parts[len(parts)-1]] = lookupRef(doc, r)
+	}
+	if c, ok := doc["components"].(map[string]any); ok && c["securitySchemes"] != nil {
+		comp, _ := sub["components"].(map[string]any)
+		if comp == nil {
+			comp = map[string]any{}
+			sub["components"] = comp
+		}
+		comp["securitySchemes"] = c["securitySchemes"]
+	}
+	b, err := yaml.Marshal(sub)
+	return string(b), n, err
+}
+
+func isMethod(k string) bool {
+	switch k {
+	case "get", "post", "put", "patch", "delete", "head", "options":
+		return true
+	}
+	return false
+}
+
+func lookupRef(doc map[string]any, ref string) any {
+	var cur any = doc
+	for _, p := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+		p = strings.ReplaceAll(strings.ReplaceAll(p, "~1", "/"), "~0", "~")
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return nil
+		}
+		cur = m[p]
+	}
+	return cur
+}
+
+// SpecTags are the document's operation groups (the first tag of each operation; "" for none) with their counts, in order of first use.
+func SpecTags(text string) []SpecTag {
+	_, ops, err := ParseSpec(text)
+	if err != nil {
+		return nil
+	}
+	idx := map[string]int{}
+	var out []SpecTag
+	for _, o := range ops {
+		i, ok := idx[o.Folder]
+		if !ok {
+			i = len(out)
+			idx[o.Folder] = i
+			out = append(out, SpecTag{Tag: o.Folder})
+		}
+		out[i].Operations++
+	}
+	return out
+}
+
+// SpecTag is one group of operations.
+type SpecTag struct {
+	Tag        string `json:"tag"`
+	Operations int    `json:"operations"`
+}

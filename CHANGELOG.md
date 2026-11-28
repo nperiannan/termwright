@@ -12,6 +12,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 - **💾 Save Response ▾** on the response bar (to a file, as an example, copy the body).
 - The request body is coloured as you type (JSON, XML, HTML; `{{variables}}` in green).
 - The AI panel opened from an API Client tab knows the open request, its collection, environment and last answer.
+- **Generate Tests from an OpenAPI document** (APIs / Specs): the AI writes a test collection, one folder per group (tag) you choose - create a resource, retrieve it, list it, update it and check the change, delete it and check it is gone, plus negative checks - with the ids passed from step to step in collection variables; then **Run It Now…** in the collection runner. Only each group's operations and the schemas they use are sent to the AI.
+- **Generate Tests** on a request now writes 5 to 8 checks of the answer it gives, none inside an `if`, so every test runs; the Tests tab says how many tests in a script did not run (inside `if` / `else`).
 - The method list (GET, POST, … WebSocket, gRPC) is shown in each method's colour.
 - Fixed: **Generate Tests** from a collection request's menu showed nothing until the request had been sent; its progress and result now show under Tests at once.
 - Light theme: a darker green for `{{variables}}` with a value and for the chosen environment, so they read on light backgrounds.

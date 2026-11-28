@@ -62,3 +62,19 @@ func TestHTTPSpecs(t *testing.T) {
 		t.Fatal("the collection went with the spec")
 	}
 }
+
+func TestSpecFlowParse(t *testing.T) {
+	ans := "Here:\n```json\n{\"requests\":[{\"name\":\"Create a VLAN\",\"method\":\"post\",\"url\":\"{{baseUrl}}/vlans\",\"body\":\"{\\\"id\\\": 10}\",\"tests\":\"pm.test('201', () => pm.response.to.have.status(201)); pm.collectionVariables.set('vlans_id', pm.response.json().id);\"}," +
+		"{\"name\":\"Get it\",\"method\":\"GET\",\"url\":\"{{baseUrl}}/vlans/{{vlans_id}}\",\"body\":{\"x\":1},\"tests\":\"pm.test('200', () => {})\"},{\"name\":\"no url\"}]}\n```"
+	r, err := specFlowParse(ans, "vlans")
+	if err != nil || len(r) != 2 || r[0].Method != "POST" || r[0].Body.Mode != "json" || r[0].Folder != "vlans" || !strings.Contains(r[1].Body.Raw, `"x": 1`) {
+		t.Fatal(err, r)
+	}
+	if _, err := specFlowParse("no json here", "x"); err == nil {
+		t.Fatal("bad answer accepted")
+	}
+	sys, user := aiPrompt(AIRequest{Kind: "apiflow", DeviceType: "vlans", Text: "paths: {}"}, "paths: {}")
+	if !strings.Contains(sys, "collectionVariables") || !strings.Contains(user, "The group: vlans") {
+		t.Fatal(sys, user)
+	}
+}

@@ -6,7 +6,7 @@ import { AIChat } from '../core/ai-chat.service';
 import type { MenuItem } from '../core/ui.service';
 import { FormsModule } from '@angular/forms';
 import { Backend, errText } from '../core/backend';
-import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HLoadStats, HSpec, HSpecView, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
+import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HLoadStats, HSpec, HSpecView, HSpecTag, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
 import { TabView } from '../core/tabs.service';
 import { Ui } from '../core/ui.service';
 import { tr } from '../core/i18n';
@@ -191,6 +191,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
               <span class="mut">{{ sv.spec.kind }}@if (sv.spec.version) { · version {{ sv.spec.version }} } · {{ sv.ops.length }} operations @if (sv.spec.collection) { · collection <a class="lk" (click)="revealColl(sv.spec.collection)">{{ collName(sv.spec.collection) }}</a> }</span>
               <span class="sp"></span>
               <button type="button" (click)="syncSpec(sv.spec.id)" [title]="sv.spec.collection ? 'Add the operations the collection does not have yet (the requests already there keep their changes)' : 'Make a collection from this document'">{{ sv.spec.collection ? 'Update Collection' : 'Make a Collection' }}</button>
+              <button type="button" class="rb ai" (click)="openFlow(sv.spec)" title="The AI writes a test collection from this document: create, retrieve, list, update and delete for each group, with the ids passed from step to step, and negative checks"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>Generate Tests</span></button>
               <button type="button" (click)="exportSpec(sv.spec.id)">Export…</button>
               @if (specTab() === 'def') { <button type="button" class="pri" (click)="saveSpec()" [disabled]="!specDirty()">Save</button> }
               <button type="button" class="ib" (click)="specMenu($event, sv.spec)" title="More">⋯</button>
@@ -536,6 +537,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   @empty { <div class="mut pad gt">No tests for this request. Write some in its Scripts tab (After response), or let the AI write them from this response.
                     <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>{{ genBusy() ? 'Writing tests…' : 'Generate Tests' }}</span></button></div> }
                   @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
+                  @if (r.tests?.length && testsNotRun(r); as nr) { <div class="sub mut">{{ nr }} more {{ nr === 1 ? 'test is' : 'tests are' }} in the script but did not run: inside an if / else, they run only in that case (for example only on a successful answer).</div> }
                   @if (r.vars && keys(r.vars).length) { <div class="sub">Variables set: @for (k of keys(r.vars); track k) { <code>{{ k }}</code> } </div> }
                   @if (r.envSet && keys(r.envSet).length) { <div class="sub">Kept in the environment: @for (k of keys(r.envSet); track k) { <code>{{ k }}</code> } </div> }
                   @if (r.collSet && keys(r.collSet).length) { <div class="sub">Kept in the collection: @for (k of keys(r.collSet); track k) { <code>{{ k }}</code> } </div> }
@@ -606,6 +608,29 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       </div>
     }
 
+    @if (flow(); as f) {
+      <div class="ov"><div class="dlg flowd" (keydown.escape)="!f.running && flow.set(null)">
+        <h3>Generate Tests from {{ f.spec.name }}</h3>
+        <div class="mut">The AI writes a test collection, one folder per group: create a resource, retrieve it, list it, update it and check the change, delete it and check it is gone, plus negative checks - the ids passed from step to step. Run it with the collection runner. Only the operations of each group and the schemas they use are sent to the AI.</div>
+        <div class="ftags">
+          <div class="fh"><b>Groups</b><span class="sp"></span>@if (!f.running && !f.done) { <a class="lk" (click)="flowAll(true)">All</a><a class="lk" (click)="flowAll(false)">None</a> }</div>
+          @for (t of f.tags; track t.tag) {
+            <label class="ftag"><input type="checkbox" [(ngModel)]="t.on" [disabled]="f.running || f.done" /><span translate="no">{{ t.tag || 'Operations without a tag' }}</span><span class="mut">{{ t.operations }} operations</span><span class="sp"></span>
+              @switch (t.state) { @case ('run') { <span class="mut">writing…</span> } @case ('ok') { <span class="okc">✓ {{ t.n }} requests</span> } @case ('err') { <span class="bad" [title]="t.err">✕ {{ t.err }}</span> } }</label>
+          }
+        </div>
+        <label>Also (optional)<input [(ngModel)]="f.extra" [disabled]="f.running || f.done" placeholder="e.g. use VLAN ids 3000-3010; the tenant header is X-Tenant: lab" /></label>
+        <label>Collection name<input [(ngModel)]="f.name" [disabled]="f.running || f.done" /></label>
+        @if (f.saved) { <div class="okc">Saved the collection {{ f.saved.name }} ({{ f.saved.requests.length }} requests).</div> }
+        <div class="btns"><span class="sp"></span>
+          @if (f.saved) { <button type="button" (click)="flowOpen(f.saved)">Show It</button><button type="button" class="pri" (click)="flowRun(f.saved)">Run It Now…</button> }
+          @else {
+            <button type="button" (click)="flow.set(null)" [disabled]="f.running">Cancel</button>
+            <button type="button" class="pri" (click)="runFlow()" [disabled]="f.running || !flowCount()">{{ f.running ? 'Writing ' + f.at + '/' + flowCount() + '…' : 'Generate ' + flowCount() + ' Groups' }}</button>
+          }
+        </div>
+      </div></div>
+    }
     <ng-template #envTable let-e>
               <table class="kv envt"><thead><tr><th></th><th>Variable</th><th>Value</th><th title="Kept in the credential store">Secret</th><th>Description</th><th></th></tr></thead><tbody>
                 @for (v of e.vars; track $index) {
@@ -757,6 +782,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .vbody app-code-area.spec { flex: 1; min-height: 300px; }
     .ops td.mono { font-family: var(--mono); font-size: 12px; }
     .rt.vt .eic { fill: var(--accent); }
+    .flowd { width: 620px; max-width: calc(100vw - 40px); }
+    .ftags { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; max-height: 280px; overflow: auto; }
+    .ftags .fh { display: flex; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+    .ftag { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); margin: 0 !important; text-align: left; } .ftag input[type=checkbox] { width: auto; margin: 0; flex: none; }
+    .ftag .bad { color: var(--danger); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .okc { color: var(--ok); }
     .ch { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
     .sp { flex: 1; }
     .lk { color: var(--accent); cursor: pointer; font-size: 12px; white-space: nowrap; }
@@ -1920,6 +1950,7 @@ export class ApiClient implements OnInit, OnDestroy {
       { label: 'Open', action: () => void this.openSpecView(sp.id) },
       { label: sp.collection ? 'Update Collection' : 'Make a Collection', action: () => void this.syncSpec(sp.id) },
       ...(sp.collection ? [{ label: 'Show the Collection', action: () => this.revealColl(sp.collection!) }] : []),
+      { label: 'Generate Tests…', action: () => void this.openFlow(sp) },
       { label: 'Export…', action: () => void this.exportSpec(sp.id) },
       { separator: true },
       { label: 'Delete', action: () => void this.deleteSpec(sp) },
@@ -1929,6 +1960,41 @@ export class ApiClient implements OnInit, OnDestroy {
     if (!(await this.ui.confirm(tr('Delete API'), tr('Delete the API document {0}? Its collection is kept.', sp.name), tr('Delete'), true))) return;
     try { await this.backend.httpDeleteSpec(sp.id); if (this.view()?.kind === 'spec' && this.view()?.id === sp.id) { this.view.set(null); this.viewOn.set(false); this.specView.set(null); } await this.loadSpecs(); }
     catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  // ---- tests generated from a spec: a collection of create / retrieve / update / delete flows ----
+  readonly flow = signal<{ spec: HSpec; tags: (HSpecTag & { on: boolean; state?: 'run' | 'ok' | 'err'; n?: number; err?: string })[]; extra: string; name: string; running: boolean; done: boolean; at: number; saved?: HCollection } | null>(null);
+  flowCount() { return this.flow()?.tags.filter(t => t.on).length ?? 0; }
+  flowAll(on: boolean) { this.flow.update(f => f && { ...f, tags: f.tags.map(t => ({ ...t, on })) }); }
+  async openFlow(sp: HSpec) {
+    try {
+      const tags = await this.backend.httpSpecTags(sp.id);
+      this.flow.set({ spec: sp, tags: tags.map(t => ({ ...t, on: true })), extra: '', name: sp.name + ' - tests', running: false, done: false, at: 0 });
+    } catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async runFlow() {
+    const f = this.flow(); if (!f) return;
+    f.running = true; f.at = 0; this.flow.set({ ...f });
+    const all: HRequest[] = [];
+    for (const t of f.tags.filter(x => x.on)) {
+      f.at++; t.state = 'run'; this.flow.set({ ...f });
+      try { const r = await this.backend.httpSpecFlow(f.spec.id, t.tag, f.extra.trim()); all.push(...r); t.state = 'ok'; t.n = r.length; }
+      catch (e) { t.state = 'err'; t.err = errText(e); }
+      this.flow.set({ ...f });
+    }
+    f.running = false; f.done = true;
+    if (all.length) {
+      try { f.saved = await this.backend.httpSpecFlowSave(f.spec.id, f.name, all); await this.loadColls(); }
+      catch (e) { this.ui.toast(errText(e), 'error'); }
+    }
+    this.flow.set({ ...f });
+  }
+  flowOpen(c: HCollection) { this.flow.set(null); this.revealColl(c.id); }
+  flowRun(c: HCollection) { this.flow.set(null); this.revealColl(c.id); const full = this.colls().find(x => x.id === c.id) ?? c; this.openRun(full); }
+  /** Tests in the request's script that did not run (inside if / else, so only in that case). */
+  testsNotRun(r: HResponse) {
+    const code = (this.draft().req.tests ?? '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const n = (code.match(/\bpm\.test\s*\(/g) ?? []).length;
+    return Math.max(0, n - (r.tests?.length ?? 0));
   }
   revealColl(id: string) { if (!this.secOpen('c')) this.toggleSec('c'); this.opened.update(s => new Set([...s, 'c:' + id])); }
   /** A :name path variable's value, set from the URL box. */
@@ -2072,8 +2138,8 @@ export class ApiClient implements OnInit, OnDestroy {
     const ctx = [`The request: ${d.method} ${d.url}`, d.body?.raw ? 'Its body:\n' + d.body.raw.slice(0, 3000) : '',
       r ? `The last answer: ${r.statusText}, ${r.ms} ms, Content-Type ${r.contentType ?? ''}\n${r.base64 ? '(binary)' : r.body.slice(0, 6000)}` : 'No answer yet: write tests from the request alone.',
       `The current tests:\n${d.tests || '(none)'}`].filter(Boolean).join('\n\n');
-    const q = 'Write tests for this request with pm.test: the status code, the response time, that the body is the right type and shape, and the key values of this answer. ' +
-      'If the last answer was an error (4xx or 5xx), test what that error body looks like too, and guard the success checks with if (pm.response.code < 300). Keep the current tests; add new ones after them. Answer with the whole script only.';
+    const q = 'Write 5 to 8 focused tests with pm.test for the answer this request gives: its status code, the response time, the content type, the shape of the body (its fields and their types) and its key values. ' +
+      'Test what this answer is (also when it is an error); do not put tests inside if blocks, so every test runs. Keep the current tests; add new ones after them. Answer with the whole script only.';
     try {
       const a = await this.backend.aiAsk({ kind: 'apiscript', text: ctx, question: q, deviceType: '', protocol: 'HTTP' });
       const m = /```(?:javascript|js)?\s*\n([\s\S]*?)```/.exec(a.text);
