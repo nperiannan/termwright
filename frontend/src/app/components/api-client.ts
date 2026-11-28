@@ -1,6 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { VarHover } from '../core/var-hover.service';
 import { ApiContext } from '../core/api-context.service';
+import { AIChat } from '../core/ai-chat.service';
+import type { MenuItem } from '../core/ui.service';
 import { FormsModule } from '@angular/forms';
 import { Backend, errText } from '../core/backend';
 import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HLoadStats, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
@@ -177,7 +179,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         }
         @if (unresolved().length) { <span class="chip bad" translate="no">No value: {{ unresolved().join(', ') }}</span> }
       </div>
-      <div class="split">
+      <div class="split" #split [style.grid-template-rows]="reqH() ? 'minmax(90px, ' + reqH() + 'px) minmax(90px, 1fr)' : null">
         <div class="card req">
           <div class="tabs">
             @for (t of reqTabsNow(); track t.k) { <a [class.on]="reqTab() === t.k" (click)="reqTab.set(t.k); t.k === 'code' && loadCode()">{{ t.l }}@if (count(t.k); as n) { <i>{{ n }}</i> }@if (dot(t.k)) { <b class="gd"></b> }</a> }
@@ -290,7 +292,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                     <div class="gq"><div><div class="sub0">Query</div><app-code-area class="ce" [value]="draft().req.body!.raw ?? ''" (valueChange)="setBody({ raw: $event })" placeholder="query { … }" /></div>
                       <div><div class="sub0">GraphQL Variables</div><app-code-area class="ce" [value]="draft().req.body!.graphqlVars ?? ''" (valueChange)="setBody({ graphqlVars: $event })" placeholder="{ }" /></div></div>
                   }
-                  @default { <app-code-area class="ce pad3" [value]="draft().req.body?.raw ?? ''" [lang]="draft().req.body?.mode ?? ''" (valueChange)="setBody({ raw: $event })" [minHeight]="140" /> }
+                  @default { <app-code-area class="ce pad3" [value]="draft().req.body?.raw ?? ''" [lang]="draft().req.body?.mode ?? ''" [menuExtra]="textMenu" (valueChange)="setBody({ raw: $event })" [minHeight]="140" /> }
                 }
                 }
               }
@@ -354,6 +356,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             }
           </div>
         </div>
+        <div class="vgrip" (mousedown)="vgripDown($event, split)" (dblclick)="setReqH(0)" title="Drag to share the height between request and response (double-click: back to the usual)" role="separator" aria-orientation="horizontal"></div>
         <div class="card res">
           @if (kind() === 'ws') {
           <div class="tabs">
@@ -439,8 +442,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
               @switch (resTab()) {
                 @case ('body') {
                   @if (r.base64) { <div class="mut pad">Binary answer ({{ size(r.size) }}, {{ r.contentType }}). Use ⋯ → Save Response to File.</div> }
-                  @else if (pretty() && isJson(r)) { <pre class="out json" [class.mono]="mono()" translate="no" [innerHTML]="jsonHtml()"></pre> }
-                  @else { <pre class="out" [class.mono]="mono()" translate="no">{{ r.body }}</pre> }
+                  @else if (pretty() && isJson(r)) { <pre class="out json" [class.mono]="mono()" translate="no" [innerHTML]="jsonHtml()" (contextmenu)="resTextMenu($event)"></pre> }
+                  @else { <pre class="out" [class.mono]="mono()" translate="no" (contextmenu)="resTextMenu($event)">{{ r.body }}</pre> }
                   @if (r.truncated) { <div class="mut pad">Only the first 5 MB are shown.</div> }
                 }
                 @case ('headers') { <table class="kv ro" translate="no"><tbody>@for (h of r.headers; track $index) { <tr><td>{{ h.key }}</td><td>{{ h.value }}</td></tr> }</tbody></table> }
@@ -700,7 +703,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .chip.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
     .chip.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
     .chip.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
-    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 8px; }
+    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 8px; position: relative; }
+    .vgrip { position: absolute; left: 0; right: 0; height: 8px; margin-top: -8px; cursor: row-resize; z-index: 4; border-radius: 4px; grid-row: 2; align-self: start; }
+    .vgrip:hover, .vgrip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
     .tabs { display: flex; gap: 2px; align-items: center; border-bottom: 1px solid var(--border); padding: 0 8px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
     .tabs > a { padding: 8px 9px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
     .tabs > a.on { color: var(--text); border-bottom-color: var(--accent); }
@@ -1122,6 +1127,7 @@ export class ApiClient implements OnInit, OnDestroy {
 
   private vh = inject(VarHover);
   private apiCtx = inject(ApiContext);
+  private aiChat = inject(AIChat);
   private readonly ctxFn = () => this.aiContext();
   constructor() {
     // the {{variable}} hover boxes of the variable fields read and set these
@@ -1225,6 +1231,42 @@ export class ApiClient implements OnInit, OnDestroy {
     const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setSideW(this.sideW()); };
     document.body.style.cursor = 'col-resize';
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  }
+  /** The request pane's height in px (0 = the usual share), dragged at the edge above the response and kept. */
+  readonly reqH = signal(readNum('tw.api.reqH', 0));
+  setReqH(h: number) { this.reqH.set(Math.round(h)); try { localStorage.setItem('tw.api.reqH', String(this.reqH())); } catch { /* not kept */ } }
+  vgripDown(e: MouseEvent, split: HTMLElement) {
+    e.preventDefault();
+    const top = split.getBoundingClientRect().top, max = split.clientHeight - 98;
+    const move = (m: MouseEvent) => this.reqH.set(Math.max(90, Math.min(m.clientY - top - 4, max)));
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setReqH(this.reqH()); };
+    document.body.style.cursor = 'row-resize';
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  }
+  /** Right-click items for selected text in the request body and the response: Set as Variable, Ask AI. */
+  readonly textMenu = (sel: string): MenuItem[] => [
+    { label: 'Set as Variable…', disabled: !sel.trim(), action: () => void this.setAsVar(sel) },
+    { label: 'Ask AI', disabled: !sel.trim(), action: () => this.aiChat.askAbout(tr('Selected in {0}', this.draft().req.name || shortPath(this.draft().req.url)), sel) },
+  ];
+  resTextMenu(e: MouseEvent) {
+    e.preventDefault();
+    const sel = window.getSelection()?.toString() ?? '', body = this.res()?.body ?? '';
+    const copy = (x: string) => void this.backend.clipboardSet(x).then(() => this.ui.toast(tr('Copied'), 'success')).catch(() => {});
+    const uri = (enc: boolean) => { try { copy(enc ? encodeURIComponent(sel) : decodeURIComponent(sel)); } catch { this.ui.toast(tr('Not URI-encoded text'), 'error'); } };
+    this.ui.showMenu(e, [...this.textMenu(sel), { separator: true },
+      { label: 'Copy', icon: 'copy', disabled: !sel, action: () => copy(sel) },
+      { label: 'Copy Body', icon: 'copy', disabled: !body, action: () => copy(body) },
+      { separator: true },
+      { label: 'Copy EncodeURIComponent', disabled: !sel, action: () => uri(true) },
+      { label: 'Copy DecodeURIComponent', disabled: !sel, action: () => uri(false) },
+    ]);
+  }
+  private async setAsVar(sel: string) {
+    const v = sel.trim().replace(/^"(.*)"$/s, '$1');
+    const where = this.envName() ? tr('environment {0}', this.envName()) : tr('the globals');
+    const name = (await this.ui.input(tr('Set as Variable'), tr('A name for "{0}" (kept where that variable already is, else in {1}; use it as {{name}})', v.length > 60 ? v.slice(0, 60) + '…' : v, where), ''))?.trim().replace(/^\{\{|\}\}$/g, '');
+    if (!name) return;
+    await this.setVarValue(name, v);
   }
   openHist(h: HHistoryItem) {
     this.openDraft(mkDraft(withQuery(structuredClone(h.request)), '', '', true));

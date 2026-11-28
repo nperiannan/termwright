@@ -236,6 +236,18 @@ export class AIChat {
     if (!this.busy()) this.ctxs.set(l);
   }
 
+  /** Opens the panel with this text (a selection in the API Client) as the context, with the open request when there is one. */
+  askAbout(label: string, text: string) {
+    this.show(true);
+    this.view.set('chat');
+    if (this.busy()) return;
+    const t = this.tabs.active() ?? null, l: Ctx[] = [];
+    const api = t && t.kind === 'api' ? this.apiCtx.get?.() : null;
+    if (api) l.push(this.mkCtx('file', t, api.text, api.label));
+    l.push(this.mkCtx('selection', null, text, label));
+    this.ctxs.set(l);
+  }
+
   newChat() { if (this.busy()) return; this.currentId.set(''); this.view.set('chat'); this.error.set(''); this.start(); }
   openChat(id: string) { if (this.busy()) return; this.currentId.set(id); this.view.set('chat'); }
   deleteChat(id: string) { this.chats.update(l => l.filter(c => c.id !== id)); if (this.currentId() === id) this.currentId.set(''); this.persist(); }

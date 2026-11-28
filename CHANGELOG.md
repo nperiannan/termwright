@@ -12,6 +12,7 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 - **💾 Save Response ▾** on the response bar (to a file, as an example, copy the body).
 - The request body is coloured as you type (JSON, XML, HTML; `{{variables}}` in green).
 - The AI panel opened from an API Client tab knows the open request, its collection, environment and last answer.
+- Right-click on text in the request body: **Set as Variable…**, **Ask AI**, Cut, Copy, Paste, **EncodeURIComponent**, **DecodeURIComponent**, Select All; in the response: Set as Variable…, Ask AI, Copy, Copy Body, copy URI-encoded or decoded.
 - The side panel's width and the split between request and response can be dragged (double-click resets; both kept). History is folded by default; right-click a History item → **Save to a Collection…**. Save Request's name is optional (empty: method and path).
 
 

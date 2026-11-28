@@ -1,4 +1,7 @@
-import { Component, ElementRef, computed, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, viewChild } from '@angular/core';
+import { MenuItem, Ui } from '../core/ui.service';
+import { Backend } from '../core/backend';
+import { tr } from '../core/i18n';
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -22,7 +25,7 @@ export function codeHtml(text: string, lang: string): string {
       <pre class="gut" #gut aria-hidden="true">{{ numbers() }}</pre>
       <div class="ed">
       @if (colored()) { <pre class="hl" #hl aria-hidden="true" [innerHTML]="html()"></pre> }
-      <textarea #ta [class.clear]="colored()" [value]="value()" (input)="changed($any($event.target).value)" (scroll)="sync()" (keydown)="key($event)" [placeholder]="placeholder()"
+      <textarea #ta [class.clear]="colored()" [value]="value()" (input)="changed($any($event.target).value)" (scroll)="sync()" (keydown)="key($event)" (contextmenu)="menu($event)" [placeholder]="placeholder()"
         spellcheck="false" autocomplete="off" translate="no" [attr.aria-label]="label() || placeholder()" [readOnly]="readonly()"></textarea>
       </div>
     </div>`,
@@ -51,6 +54,10 @@ export class CodeArea {
   readonly colored = computed(() => ['json', 'xml', 'html'].includes(this.lang()) && (this.value() ?? '').length < 200000);
   readonly html = computed(() => codeHtml(this.value() ?? '', this.lang()) + '\n');
   readonly valueChange = output<string>();
+  /** More right-click items for the selected text (shown first), e.g. Set as Variable and Ask AI. */
+  readonly menuExtra = input<((selected: string) => MenuItem[]) | null>(null);
+  private readonly ui = inject(Ui);
+  private readonly backend = inject(Backend);
   private readonly ta = viewChild<ElementRef<HTMLTextAreaElement>>('ta');
   private readonly gut = viewChild<ElementRef<HTMLElement>>('gut');
   private readonly hl = viewChild<ElementRef<HTMLElement>>('hl');
@@ -60,6 +67,25 @@ export class CodeArea {
     const t = this.ta()?.nativeElement, g = this.gut()?.nativeElement, h = this.hl()?.nativeElement;
     if (t && g) g.scrollTop = t.scrollTop;
     if (t && h) { h.scrollTop = t.scrollTop; h.scrollLeft = t.scrollLeft; }
+  }
+  /** Right-click: the caller's items, then Cut, Copy, Paste, Encode/Decode URI Component and Select All. */
+  menu(e: MouseEvent) {
+    const t = this.ta()?.nativeElement; if (!t) return;
+    e.preventDefault();
+    const a = t.selectionStart, b = t.selectionEnd, sel = t.value.slice(a, b), ro = this.readonly();
+    const put = (txt: string) => { t.focus(); t.setSelectionRange(a, b); t.setRangeText(txt, a, b, 'select'); this.changed(t.value); };
+    const extra = this.menuExtra()?.(sel) ?? [];
+    const uri = (enc: boolean) => { try { put(enc ? encodeURIComponent(sel) : decodeURIComponent(sel)); } catch { this.ui.toast(tr('Not URI-encoded text'), 'error'); } };
+    this.ui.showMenu(e, [...extra, ...(extra.length ? [{ separator: true }] : []),
+      { label: 'Cut', disabled: ro || !sel, action: () => { void this.backend.clipboardSet(sel); put(''); } },
+      { label: 'Copy', icon: 'copy', disabled: !sel, action: () => void this.backend.clipboardSet(sel) },
+      { label: 'Paste', disabled: ro, action: () => void this.backend.clipboardGet().then(x => { if (x) put(x); }).catch(() => {}) },
+      { separator: true },
+      { label: 'EncodeURIComponent', disabled: ro || !sel, action: () => uri(true) },
+      { label: 'DecodeURIComponent', disabled: ro || !sel, action: () => uri(false) },
+      { separator: true },
+      { label: 'Select All', action: () => { t.focus(); t.select(); } },
+    ] as MenuItem[]);
   }
   key(e: KeyboardEvent) {
     if (e.key !== 'Tab' || this.readonly()) return;
