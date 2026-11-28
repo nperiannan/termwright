@@ -65,7 +65,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         <div class="tl">
           @for (c of colls(); track c.id) {
             <div class="cn" (click)="toggle('c:' + c.id)" (contextmenu)="collMenu($event, c)">
-              <span class="tw">{{ isOpen('c:' + c.id) ? '▾' : '▸' }}</span>
+              <span class="tw" [class.open]="isOpen('c:' + c.id)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span>
               @if (renaming() === 'c:' + c.id) { <input class="ren" [(ngModel)]="renameText" (keydown.enter)="renameColl(c)" (blur)="renameColl(c)" (click)="$event.stopPropagation()" /> }
               @else { <span class="nm" translate="no">{{ c.name }}</span> }
               <span class="ct">{{ c.requests.length }}</span>
@@ -74,12 +74,13 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             @if (isOpen('c:' + c.id)) {
               @for (r of rows(c); track $index) {
                 @if (r.kind === 'folder') {
-                  <div class="fn" [style.padding-left.px]="18 + r.depth * 12" (click)="toggle('f:' + c.id + ':' + r.folder)" translate="no"><span class="tw">{{ r.open ? '▾' : '▸' }}</span>{{ r.name }}</div>
+                  <div class="fn" [style.padding-left.px]="18 + r.depth * 12" (click)="toggle('f:' + c.id + ':' + r.folder)" translate="no"><span class="tw" [class.open]="r.open"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><span class="nm">{{ r.name }}</span><a class="more" (click)="folderMenu($event, c, r.folder!); $event.stopPropagation()" title="More">⋯</a></div>
                 } @else {
                   <div class="rn" [class.on]="draft().coll === c.id && draft().id === r.req!.id" [style.padding-left.px]="18 + r.depth * 12" (click)="openReq(c, r.req!)" (contextmenu)="reqMenu($event, c, r.req!)">
                     <span class="m" [class]="'m ' + r.req!.method">{{ r.req!.method === 'DELETE' ? 'DEL' : r.req!.method }}</span>
                     @if (renaming() === 'r:' + c.id + ':' + r.req!.id) { <input class="ren" [(ngModel)]="renameText" (keydown.enter)="renameReq(c, r.req!)" (blur)="renameReq(c, r.req!)" (click)="$event.stopPropagation()" /> }
                     @else { <span class="nm" translate="no">{{ r.req!.name || r.req!.url }}</span> }
+                    <a class="more" (click)="reqMenu($event, c, r.req!); $event.stopPropagation()" title="More">⋯</a>
                   </div>
                 }
               }
@@ -105,7 +106,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         </div>
       }
       <div class="card hist" [class.shut]="!histOpen()">
-        <div class="ch tog" (click)="toggleHist()"><b>{{ histOpen() ? '▾' : '▸' }} History</b>@if (!histOpen() && history().length) { <span class="mut">&nbsp;{{ history().length }}</span> }<span class="sp"></span>@if (histOpen() && history().length) { <a class="lk" (click)="clearHistory(); $event.stopPropagation()">Clear</a> }</div>
+        <div class="ch tog" (click)="toggleHist()"><span class="tw" [class.open]="histOpen()"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>History</b>@if (!histOpen() && history().length) { <span class="mut">&nbsp;{{ history().length }}</span> }<span class="sp"></span>@if (histOpen() && history().length) { <a class="lk" (click)="clearHistory(); $event.stopPropagation()">Clear</a> }</div>
         @if (histOpen()) {
         <div class="tl">
           @for (h of history().slice(0, 60); track $index) {
@@ -147,7 +148,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       </div>
       <div class="bar">
         <app-combo class="meth" [class]="'meth m-' + draft().req.method" [value]="draft().req.method" (valueChange)="setMethod($event)" [options]="methodOpts" placeholder="GET" emptyText="Type a new method" name="method" label="Method" />
-        <app-var-input class="url" [value]="draft().req.url" (valueChange)="kind() === 'grpc' ? setReq({ url: $event }) : setUrl($event)" (enter)="primary()" [known]="known()" [placeholder]="urlHint()" label="URL" />
+        <app-var-input class="url" [value]="draft().req.url" (valueChange)="kind() === 'grpc' ? setReq({ url: $event }) : setUrl($event)" (enter)="primary()" [known]="known()" [placeholder]="urlHint()" label="URL" [pathVars]="kind() === 'grpc' ? null : (draft().req.pathVars ?? [])" (pathVar)="setPathVar($event.key, $event.value)" />
         @if (kind() === 'http') {
           <div class="split-btn send"><button type="button" class="pri" (click)="send()" [disabled]="busy() || !draft().req.url.trim()">{{ busy() ? 'Sending…' : 'Send' }}</button><button type="button" class="pri dd" (click)="sendMenu($event)" [disabled]="busy() || !draft().req.url.trim()" title="Send and Download">▾</button></div>
         } @else {
@@ -204,7 +205,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   <table class="kv"><thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead><tbody>
                     @for (p of draft().req.params ?? []; track $index) {
                       <tr><td><input type="checkbox" [ngModel]="!p.off" (ngModelChange)="p.off = !$event; urlFromParams()" /></td>
-                        <td><input [(ngModel)]="p.key" (ngModelChange)="urlFromParams()" spellcheck="false" placeholder="Key" /></td><td><input [(ngModel)]="p.value" (ngModelChange)="urlFromParams()" spellcheck="false" placeholder="Value" /></td>
+                        <td><input [(ngModel)]="p.key" (ngModelChange)="urlFromParams()" spellcheck="false" placeholder="Key" /></td><td><app-var-input class="kvv" [value]="p.value" (valueChange)="p.value = $event; urlFromParams()" [known]="known()" placeholder="Value" /></td>
                         <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x" (click)="del(draft().req.params!, $index); urlFromParams()">✕</a></td></tr>
                     }
                   </tbody></table>
@@ -214,7 +215,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   <div class="sh"><b>Path Variables</b><span class="mut">the :name parts of the URL</span></div>
                   <table class="kv"><thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead><tbody>
                     @for (p of draft().req.pathVars!; track p.key) {
-                      <tr><td></td><td class="ro" translate="no">{{ p.key }}</td><td><input [(ngModel)]="p.value" (ngModelChange)="touch()" spellcheck="false" placeholder="Value" /></td>
+                      <tr><td></td><td class="ro" translate="no">{{ p.key }}</td><td><app-var-input class="kvv" [value]="p.value" (valueChange)="p.value = $event; touch()" [known]="known()" placeholder="Value" /></td>
                         <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td></td></tr>
                     }
                   </tbody></table>
@@ -382,8 +383,10 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             @for (t of resTabsNow(); track t.k) { <a [class.on]="resTab() === t.k" (click)="resTab.set(t.k)">{{ t.l }}@if (resCount(t.k); as n) { <i [class.bad]="t.k === 'tests' && failed() > 0">{{ n }}</i> }</a> }
             <span class="sp"></span>
             @if (res(); as r) {
-              @if (r.status) { <span class="pill" [class.ok]="r.status < 300" [class.wn]="r.status >= 300 && r.status < 400" [class.bad]="r.status >= 400">{{ r.statusText }}</span> }
-              <span class="mut">{{ r.ms }} ms · {{ size(r.size) }}</span>
+              <span class="rmeta">
+                @if (r.status) { <span class="stat" [class.ok]="r.status < 300" [class.wn]="r.status >= 300 && r.status < 400" [class.bad]="r.status >= 400" [title]="r.statusText">{{ r.statusText }}</span><span class="sep">•</span> }
+                <span title="Time">{{ r.ms }} ms</span><span class="sep">•</span><span title="Size">{{ size(r.size) }}</span>
+              </span>
               @if (resTab() === 'body') {
                 <button type="button" class="mono-btn" [class.on]="mono()" (click)="toggleMono()" [attr.aria-pressed]="mono()"
                   [title]="mono() ? 'Monochrome on: plain black text (light theme) or white (dark theme). Click for colours.' : 'Monochrome: show the body in plain black (light theme) or white (dark theme) instead of colours'">
@@ -391,11 +394,13 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 </button>
                 <select class="fs pretty" [ngModel]="pretty() ? 'p' : 'r'" (ngModelChange)="pretty.set($event === 'p')"><option value="p">Pretty</option><option value="r">Raw</option></select>
               }
-              <button type="button" class="rb" [class.on]="netOpen()" (click)="netOpen.set(!netOpen()); loadOpen.set(false)" title="Network: the addresses, TLS and certificate, and the time of each step">🌐 Network</button>
-              <button type="button" class="rb" [class.on]="loadOpen()" (click)="loadOpen.set(!loadOpen()); netOpen.set(false)" title="Load test: send this request many times and see the latency">⚡ Load test</button>
-              <button type="button" class="rb" (click)="saveResMenu($event)" title="Save the response">💾 Save Response ▾</button>
-              <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()" title="The AI writes tests for this request from its last response and puts them in its Tests script">{{ genBusy() ? '✦ Writing tests…' : '✦ Generate Tests' }}</button>
-              <button type="button" class="ib" (click)="resMenu($event)" title="More">⋯</button>
+              <span class="rtools">
+              <button type="button" class="rb" [class.on]="netOpen()" (click)="netOpen.set(!netOpen()); loadOpen.set(false)" title="Network: the addresses, TLS and certificate, and the time of each step"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 22h8v-7h-3v-4h-5V9h3V2H8v7h3v2H6v4H3v7h8v-7H8v-2h8v2h-3z" /></svg><span>Network</span></button>
+              <button type="button" class="rb" [class.on]="loadOpen()" (click)="loadOpen.set(!loadOpen()); netOpen.set(false)" title="Load test: send this request many times and see the latency"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z" /></svg><span>Load test</span></button>
+              <button type="button" class="rb" (click)="saveResMenu($event)" title="Save the response"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" /></svg><span>Save Response</span><svg class="mc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg></button>
+              <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()" title="The AI writes tests for this request from its last response and puts them in its Tests script"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>{{ genBusy() ? 'Writing tests…' : 'Generate Tests' }}</span></button>
+              <button type="button" class="rb icon" (click)="resMenu($event)" title="More" aria-label="More"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg></button>
+              </span>
             }
           </div>
           <div class="body">
@@ -455,7 +460,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 @case ('tests') {
                   @for (t of r.tests ?? []; track $index) { <div class="tr" [class.bad]="!t.pass"><b>{{ t.pass ? '✓ PASS' : '✕ FAIL' }}</b> {{ t.name }}@if (t.error) { <span class="mut"> — {{ t.error }}</span> }</div> }
                   @empty { <div class="mut pad gt">No tests for this request. Write some in its Scripts tab (After response), or let the AI write them from this response.
-                    <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()">{{ genBusy() ? '✦ Writing tests…' : '✦ Generate Tests' }}</button></div> }
+                    <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>{{ genBusy() ? 'Writing tests…' : 'Generate Tests' }}</span></button></div> }
                   @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
                   @if (r.vars && keys(r.vars).length) { <div class="sub">Variables set: @for (k of keys(r.vars); track k) { <code>{{ k }}</code> } </div> }
                   @if (r.envSet && keys(r.envSet).length) { <div class="sub">Kept in the environment: @for (k of keys(r.envSet); track k) { <code>{{ k }}</code> } </div> }
@@ -626,7 +631,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       </div></div>
     }
     @if (saveOpen()) {
-      <div class="ov" (click)="saveOpen.set(false)"><div class="dlg sm" (click)="$event.stopPropagation()">
+      <div class="ov"><div class="dlg sm" (keydown.escape)="saveOpen.set(false)">
         <h3>Save Request</h3>
         <label>Name<input [(ngModel)]="saveName" [placeholder]="saveDefault" /></label>
         <label>Collection<select class="fs" [(ngModel)]="saveColl"><option value="">New collection…</option>@for (c of colls(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
@@ -671,7 +676,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; position: relative; }
     .grip { position: absolute; top: 0; bottom: 0; right: -9px; width: 8px; cursor: col-resize; z-index: 4; border-radius: 4px; }
     .grip:hover, .grip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
-    .hist.shut { flex: none; } .ch.tog { cursor: pointer; user-select: none; }
+    .hist.shut { flex: none; } .ch.tog { cursor: pointer; user-select: none; gap: 6px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); display: flex; flex-direction: column; min-height: 0; }
     .colls { flex: 3; } .hist { flex: 2; }
     .ch { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
@@ -682,8 +687,10 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .cn, .fn, .rn { display: flex; align-items: center; gap: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
     .cn:hover, .fn:hover, .rn:hover { background: var(--hover); } .rn.on { background: var(--selected); }
     .cn .nm { font-weight: 500; } .nm { overflow: hidden; text-overflow: ellipsis; flex: 1; }
-    .ct { color: var(--faint); font-size: 11px; } .more { opacity: 0; color: var(--muted); } .cn:hover .more { opacity: 1; }
-    .tw { width: 10px; color: var(--muted); }
+    .ct { color: var(--faint); font-size: 11px; } .more { opacity: 0; color: var(--muted); } .cn:hover .more, .fn:hover .more, .rn:hover .more { opacity: 1; } .more { padding: 0 4px; border-radius: 4px; } .more:hover { background: var(--hover); color: var(--text); }
+    .tw { width: 14px; height: 14px; flex: none; display: inline-flex; color: var(--text); opacity: .8; transition: transform .12s; }
+    .tw svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .tw.open { transform: rotate(90deg); }
+    .kvv { height: 26px; }
     .fn { color: var(--muted); }
     .m { font: 600 10.5px var(--mono); min-width: 38px; color: var(--ok); }
     .m.POST { color: #e5a33b; } .m.PUT { color: #4f9cf7; } .m.PATCH { color: #a78bfa; } .m.DELETE { color: var(--danger); } .m.HEAD, .m.OPTIONS { color: var(--muted); }
@@ -734,9 +741,16 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .scr .sh { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; }
     pre.out { margin: 0; padding: 10px 14px; font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
     pre.out.small { font-size: 11.5px; background: var(--surface-2); margin: 6px 12px; border-radius: var(--r); }
-    .rb { height: 24px; padding: 0 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); white-space: nowrap; cursor: pointer; }
-    .rb.on { border-color: var(--accent); }
-    .rb.ai { background: #7c3aed; border-color: #7c3aed; color: #fff; } .rb.ai:disabled { opacity: .7; }
+    .rmeta { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rmeta .sep { color: var(--faint); }
+    .stat { font-weight: 600; color: var(--ok); } .stat.wn { color: var(--warn); } .stat.bad { color: var(--danger); }
+    .rtools { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+    .rb { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; font: 500 12px var(--font, inherit); border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); white-space: nowrap; cursor: pointer; }
+    .rb:hover { background: var(--hover); color: var(--text); } .rb.on { background: var(--accent-soft); color: var(--accent); }
+    .rb .mi { width: 16px; height: 16px; fill: currentColor; flex: none; } .rb .mc { width: 16px; height: 16px; fill: currentColor; margin: 0 -4px 0 -3px; }
+    .rb.icon { padding: 0 5px; }
+    .rb.ai { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); } .rb.ai:hover { background: var(--accent-soft); } .rb.ai:disabled { opacity: .6; cursor: default; }
+    .gt .rb.ai { height: 30px; padding: 0 12px; }
     .gt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
     .npw { position: relative; height: 0; z-index: 6; }
     .npop { position: absolute; right: 8px; top: 4px; width: 430px; max-width: calc(100% - 16px); background: var(--surface, #15181d); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px #0006; padding: 8px 12px 10px; font-size: 12px; max-height: 320px; overflow: auto; }
@@ -1738,6 +1752,19 @@ export class ApiClient implements OnInit, OnDestroy {
       { label: 'Delete Monitor', action: () => void this.backend.apiDeleteMonitor(m.id).then(() => this.loadExtras()) },
     ]);
   }
+  folderMenu(ev: MouseEvent, c: HCollection, folder: string) {
+    ev.preventDefault();
+    this.ui.showMenu(ev, [
+      { label: 'Run Folder...', icon: 'play', action: () => { this.openRun(c); this.runFolder = folder; } },
+      { label: 'New Request Here', action: () => { this.openDraft(mkDraft({ ...newReq(), folder }, c.id, '', true)); this.saveColl = c.id; } },
+    ]);
+  }
+  /** A :name path variable's value, set from the URL box. */
+  setPathVar(key: string, value: string) {
+    const pv = (this.draft().req.pathVars ?? []).map(p => p.key === key ? { ...p, value } : p);
+    if (!pv.some(p => p.key === key)) pv.push({ key, value });
+    this.setReq({ pathVars: pv });
+  }
   collMenu(ev: MouseEvent, c: HCollection) {
     ev.preventDefault();
     this.ui.showMenu(ev, [
@@ -1761,7 +1788,14 @@ export class ApiClient implements OnInit, OnDestroy {
     ev.preventDefault();
     this.ui.showMenu(ev, [
       { label: 'Open', action: () => this.openReq(c, r) },
+      { label: 'Open in a New Tab', action: () => this.openDraft(mkDraft(withQuery(structuredClone(r)), c.id, r.id ?? '')) },
       { label: 'Run', icon: 'play', action: () => { this.openRun(c); this.runOnly = [r.id ?? '']; } },
+      { separator: true },
+      { label: 'Ask AI', action: () => { this.openReq(c, r); setTimeout(() => this.aiChat.start(), 0); } },
+      { label: 'Generate Tests', action: () => { this.openReq(c, r); setTimeout(() => void this.genTests(), 0); } },
+      { label: 'Copy as cURL', icon: 'copy', action: () => void this.backend.httpCode({ request: r, session: c.session || this.path() || undefined }, 'curl').then(x => this.copy(x)).catch(() => {}) },
+      { label: 'Copy URL', icon: 'copy', action: () => this.copy(r.url) },
+      { separator: true },
       { label: 'Rename', action: () => { this.renameText = r.name ?? ''; this.renaming.set('r:' + c.id + ':' + r.id); } },
       { label: 'Duplicate', action: () => void this.store({ ...c, requests: [...c.requests, { ...structuredClone(r), id: '', name: (r.name ?? '') + ' copy' }] }) },
       { separator: true },

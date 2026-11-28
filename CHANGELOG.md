@@ -12,6 +12,11 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 - **💾 Save Response ▾** on the response bar (to a file, as an example, copy the body).
 - The request body is coloured as you type (JSON, XML, HTML; `{{variables}}` in green).
 - The AI panel opened from an API Client tab knows the open request, its collection, environment and last answer.
+- **Path variables** in the URL (`/auth-token/:generate`) are coloured, with a hover box to type the value (also under Params → Path Variables); `{{variables}}` in Params values are coloured with the same hover box.
+- Right-click in the URL: **Set as Variable…** (the selection becomes `{{name}}`), Cut, Copy, Paste, Encode/Decode URI Component, Select All.
+- **⋯** on hover for requests and folders in Collections (Open in a New Tab, Ask AI, Generate Tests, Copy as cURL, Copy URL, Rename, Duplicate, Delete; Run Folder, New Request Here); clearer expand/collapse arrows.
+- Save Request closes only with Save or Cancel (or Esc), not by clicking outside.
+- The response bar is cleaner: status, time and size in one readable line, and Material icons for Network, Load test, Save Response, Generate Tests and More.
 - Fixed: on macOS (a case-insensitive disk) finding an environment or collection by a differently-cased name could give it the wrong id.
 - Right-click on text in the request body: **Set as Variable…**, **Ask AI**, Cut, Copy, Paste, **EncodeURIComponent**, **DecodeURIComponent**, Select All; in the response: Set as Variable…, Ask AI, Copy, Copy Body, copy URI-encoded or decoded.
 - The side panel's width and the split between request and response can be dragged (double-click resets; both kept). History is folded by default; right-click a History item → **Save to a Collection…**. Save Request's name is optional (empty: method and path).
