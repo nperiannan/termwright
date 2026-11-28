@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- **Network Map: a switch is no longer drawn twice** ([#6](https://github.com/nperiannan/termwright/issues/6)). When a mapped switch's own name or MAC was not read as its neighbours know it (its session named differently from its system name, or its MAC not read), its neighbours' view of it became a second, "neighbour" node. The two ends of each cable now find each other by their ports, so it is one switch with all its links.
+
 ## 0.46.0 (2026-11-28)
 
 - **The Lab is now NetBench.** The menu that held the emulated and simulated labs is called **NetBench** - Termwright's virtual network bench - with **Emulated Network** (real images on KVM hosts) and **Simulated Network** (instant simulated switches); tab titles, Help → NetBench Workflow… and the guides follow. Nothing else changes: the Session Manager folders, saved topologies, the local API (`/api/v1/lab`), `termwright lab …` and the AI tools keep their names, so scripts and connected AI apps go on working.
