@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- **API Client: edit an environment's variables in full.** Each variable has ✎ Edit: its whole value and description open below it, and a secret one says a value is saved (never shown) - type a new one to replace it, or leave it empty to keep it.
+
 - **Network Map: a switch is no longer drawn twice** ([#6](https://github.com/nperiannan/termwright/issues/6)). When a mapped switch's own name or MAC was not read as its neighbours know it (its session named differently from its system name, or its MAC not read), its neighbours' view of it became a second, "neighbour" node. The two ends of each cable now find each other by their ports, so it is one switch with all its links.
 
 ## 0.46.0 (2026-11-28)

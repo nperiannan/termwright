@@ -495,7 +495,16 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                         <a class="x" (click)="toggleReveal($index)" [title]="reveal().has($index) ? 'Hide' : 'Show what you typed'">{{ reveal().has($index) ? '🙈' : '👁' }}</a></div> }
                       @else { <input [(ngModel)]="v.value" placeholder="value" spellcheck="false" /> }</td>
                     <td><input type="checkbox" [(ngModel)]="v.secret" /></td>
-                    <td><input [(ngModel)]="v.desc" placeholder="description" /></td><td><a class="x" (click)="e.vars.splice($index, 1)">✕</a></td></tr>
+                    <td><input [(ngModel)]="v.desc" placeholder="description" /></td><td class="vact"><a class="x" (click)="toggleVarEdit($index)" [title]="varEdit() === $index ? 'Close the editor' : 'Edit the variable: its whole value and description'">{{ varEdit() === $index ? '▴' : '✎' }}</a><a class="x" (click)="e.vars.splice($index, 1); varEdit.set(-1)" title="Remove the variable">✕</a></td></tr>
+                  @if (varEdit() === $index) {
+                    <tr class="vedit"><td></td><td colspan="5">
+                      <label>Value @if (v.secret) { <span class="mut">{{ v.hasValue && !v.value ? '- a value is saved in the credential store (it is never shown). Type a new one to replace it; leave it empty to keep it.' : '- kept in the credential store' }}</span> }</label>
+                      @if (v.secret) { <input [type]="reveal().has($index) ? 'text' : 'password'" [(ngModel)]="v.value" [placeholder]="v.hasValue ? 'type a new value to replace the saved one' : 'secret value'" autocomplete="new-password" /> }
+                      @else { <textarea rows="3" [(ngModel)]="v.value" placeholder="value" spellcheck="false"></textarea> }
+                      <label>Description</label><textarea rows="2" [(ngModel)]="v.desc" placeholder="what it is for"></textarea>
+                      <div class="mut">Save keeps the changes.</div>
+                    </td></tr>
+                  }
                 }
               </tbody></table>
               <button type="button" class="add" (click)="e.vars.push({ key: '', value: '' })">+ Add Variable</button>
@@ -650,6 +659,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .pill.wn { border-color: var(--warn); color: var(--warn); } .pill.bad { border-color: var(--danger); color: var(--danger); }
     .body { flex: 1; overflow: auto; min-height: 0; }
     table.kv { width: 100%; border-collapse: collapse; }
+    .vact { white-space: nowrap; } .vact .x { margin-left: 6px; } tr.vedit td { padding: 6px 4px 10px; } tr.vedit label { display: block; font-size: 11.5px; color: var(--muted); margin: 6px 0 3px; } tr.vedit textarea, tr.vedit input { width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); font-size: 12px; }
     .kv th { text-align: left; font-weight: 500; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); }
     .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
     .kv td:first-child { width: 22px; } .kv input:not([type=checkbox]) { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 12px; border-color: transparent; background: transparent; }
@@ -992,6 +1002,9 @@ export class ApiClient implements OnInit, OnDestroy {
   bulkText = '';
   readonly varsOpen = signal(false);
   readonly varList = signal<HVar[]>([]);
+  /** The environment variable open in the row editor (-1 = none). */
+  readonly varEdit = signal(-1);
+  toggleVarEdit(i: number) { this.varEdit.set(this.varEdit() === i ? -1 : i); }
   readonly known = computed(() => new Set(this.varList().filter(v => v.value !== '' || v.secret).map(v => v.name)));
   readonly envList = signal<HEnv[]>([]);
   readonly envId = signal(readEnv());
