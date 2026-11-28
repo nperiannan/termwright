@@ -4,6 +4,17 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+### API Client: response tools, AI tests, resizable panes
+
+- **✦ Generate Tests**: on the response bar and under *Tests* when a request has none - the AI reads the request and its last answer and writes `pm.test` checks (status, time, body shape, key values, the error body) into the request's Tests script; **Send to run them**.
+- **🌐 Network**: the server's and this computer's address, protocol, TLS version and cipher, the certificate (name, issuer, expiry) and the time of each step.
+- **⚡ Load test**: send a request many times, N at once; live progress, errors, avg/p50/p95/p99, min/max, req/s, a latency chart and the status codes; Stop at any time (no scripts, no history; Production changes refused).
+- **💾 Save Response ▾** on the response bar (to a file, as an example, copy the body).
+- The request body is coloured as you type (JSON, XML, HTML; `{{variables}}` in green).
+- The AI panel opened from an API Client tab knows the open request, its collection, environment and last answer.
+- The side panel's width and the split between request and response can be dragged (double-click resets; both kept). History is folded by default; right-click a History item → **Save to a Collection…**. Save Request's name is optional (empty: method and path).
+
+
 - **API Client: hover a {{variable}} to see and change it**, as in Postman: its value (a secret one stays hidden - type to replace it), where it comes from (Environment, Collection, Globals, API session) and Save, in the URL and the authorization fields.
 - **API Client: deleting an environment no longer seems to do nothing.** It leaves the list at once; its secret values are removed from the credential store in the background (macOS can stop to ask for permission after a new build).
 

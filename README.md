@@ -146,7 +146,7 @@ Step by step with pictures: [Testing with Termwright](docs/TESTS_GUIDE.md) and t
 
 - **SNMP Browser**: v1, v2c and v3 against saved sessions, a MIB tree with the standard MIBs built in and vendor MIBs loaded from files, Walk, Table, Compare, Poll with a live chart, saved dashboards with alarms, Excel export, walk files and a simulator that answers like the device, Set, Send Trap, and a trap receiver
 - **Syslog server**: UDP, TCP and TLS, senders matched to saved sessions, search, severity filters, colour / notify / hide rules, files per sender, and a test sender
-- **REST API client** in the spirit of Postman: API sessions with their login in the credential store, request tabs, collections, environments and globals (Postman import and export), per-request authorization, `pm.*` scripts and tests with `setNextRequest`, a collection runner, saved examples with a mock server, monitors, JSON Schema checks, OpenAPI and cURL import, code export
+- **REST API client** in the spirit of Postman: API sessions with their login in the credential store, request tabs, collections, environments and globals (Postman import and export), per-request authorization, `pm.*` scripts and tests with `setNextRequest`, a collection runner, a load test (p50/p95/p99, req/s), network and TLS details, AI-generated tests, saved examples with a mock server, monitors, JSON Schema checks, OpenAPI and cURL import, code export
 - All three are tools for the AI assistant, MCP apps, the local REST API and Python
 
 | | |
