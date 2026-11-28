@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+## 0.46.0 (2026-11-28)
+
 - **The Lab is now NetBench.** The menu that held the emulated and simulated labs is called **NetBench** - Termwright's virtual network bench - with **Emulated Network** (real images on KVM hosts) and **Simulated Network** (instant simulated switches); tab titles, Help → NetBench Workflow… and the guides follow. Nothing else changes: the Session Manager folders, saved topologies, the local API (`/api/v1/lab`), `termwright lab …` and the AI tools keep their names, so scripts and connected AI apps go on working.
 
 - **Emulated lab: persona files three times faster.** Once a switch of an image has its persona written, Termwright remembers where that image keeps it and writes the next switches there with one start of libguestfs instead of three (with a full search again if that fails).

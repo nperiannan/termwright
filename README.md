@@ -162,6 +162,7 @@ Existing sessions can be imported from SecureCRT, PuTTY, KiTTY, SuperPuTTY, Moba
 
 ## Recent releases
 
+- **0.46** - the Lab is now **NetBench**; **Duplicate** switches (Ctrl+D, Ctrl+C / Ctrl+V; the software they run, optionally with their configuration), the **hosts' load** (CPU, memory, disk, network) and where new devices go, faster persona writing, Events by date
 - **0.45** - **friendlier web testing** (a recording bar in the browser, steps in plain words with pictures, Ask AI, record from an address), web tests recorded by an **AI** with Termwright's own Playwright tool, web apps as testbed roles, and an **API client** with Postman's auth, script libraries, **WebSocket** and **gRPC**
 - **0.44.1** - **web app testing** with Playwright (record, step through, self-healing targets, blocks, pictures), a **test framework** set up on screens (testbed ports, tags and links, defaults per folder of tests, what a test needs, skips explained before a run) and a cleaner **test editor**.
 - **0.44** - tests that run **without Termwright**: standalone **Python** and **Go** suites and the **twrun** runner (devices from your sessions, no passwords in the suite); **web steps** with Playwright; **Spirent TestCenter and IxNetwork** traffic runs; **procedures**, CSV/Excel test data, **NETCONF**, breakpoints and step-through, checks over time, a table maker; reruns of flaky tests, timeouts, **Teams / e-mail** notifications, **PDF reports** and **trends**; a **testbed calendar** and device picker.
