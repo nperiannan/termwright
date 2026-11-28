@@ -551,6 +551,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 }
               }
             } @else if (kind() === 'grpc') { <div class="empty">Type the server address (host:port), Load Methods, choose one and press Invoke.<br />Methods come from the server's reflection, or from .proto files in Service Definition.</div> }
+            @else if (resTab() === 'tests' && (genBusy() || genNote() || draft().req.url.trim())) {
+              <div class="mut pad gt">@if (genBusy()) { The AI is writing tests for {{ draft().req.method }} {{ shortUrl(draft().req.url) }}… } @else if (draft().req.tests?.trim()) { This request has tests (Scripts → After response); Send it to run them. } @else { No tests for this request yet. Let the AI write them (better after you Send it once, so it sees the answer), or write some in its Scripts tab. }
+                @if (!genBusy()) { <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>Generate Tests</span></button> }</div>
+              @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
+            }
             @else { <div class="empty">Choose an API session or an environment, type a URL and press Send (or Enter).<br />Import a Postman collection or environment, an OpenAPI / Swagger document or cURL commands with Import.</div> }
           </div>
           }
@@ -959,7 +964,7 @@ export class ApiClient implements OnInit, OnDestroy {
 
   readonly methods = METHODS; readonly modes = MODES; readonly langs = LANGS; readonly snippets = SNIPPETS;
   readonly reqTabs = [{ k: 'docs', l: 'Docs' }, { k: 'params', l: 'Params' }, { k: 'auth', l: 'Authorization' }, { k: 'headers', l: 'Headers' }, { k: 'body', l: 'Body' }, { k: 'scripts', l: 'Scripts' }, { k: 'settings', l: 'Settings' }, { k: 'code', l: 'Code' }];
-  readonly methodOpts: ComboOption[] = [...METHODS.map(m => ({ value: m })), { value: 'WS', hint: 'WebSocket' }, { value: 'GRPC', hint: 'gRPC' }];
+  readonly methodOpts: ComboOption[] = [...METHODS.map(m => ({ value: m, cls: 'mopt m-' + m })), { value: 'WS', label: 'WebSocket', cls: 'mopt m-WS' }, { value: 'GRPC', label: 'gRPC', cls: 'mopt m-GRPC' }];
   /** What the request is: an HTTP request, a WebSocket or a gRPC call. */
   readonly kind = computed<'http' | 'ws' | 'grpc'>(() => { const m = this.draft().req.method; return m === 'WS' ? 'ws' : m === 'GRPC' ? 'grpc' : 'http'; });
   readonly reqTabsNow = computed(() => {
@@ -1959,7 +1964,7 @@ export class ApiClient implements OnInit, OnDestroy {
       { label: 'Run', icon: 'play', action: () => { this.openRun(c); this.runOnly = [r.id ?? '']; } },
       { separator: true },
       { label: 'Ask AI', action: () => { this.openReq(c, r); setTimeout(() => this.aiChat.start(), 0); } },
-      { label: 'Generate Tests', action: () => { this.openReq(c, r); setTimeout(() => void this.genTests(), 0); } },
+      { label: 'Generate Tests', action: () => { this.openReq(c, r); this.viewOn.set(false); this.resTab.set('tests'); setTimeout(() => void this.genTests(), 50); } },
       { label: 'Copy as cURL', icon: 'copy', action: () => void this.backend.httpCode({ request: r, session: c.session || this.path() || undefined }, 'curl').then(x => this.copy(x)).catch(() => {}) },
       { label: 'Copy URL', icon: 'copy', action: () => this.copy(r.url) },
       { separator: true },
