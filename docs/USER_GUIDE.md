@@ -1240,6 +1240,10 @@ flowchart LR
 
 To copy with SCP while browsing with SFTP, set **Via: SCP** in the SFTP tab (above). For devices that offer SCP but not SFTP: **Transfer → SCP Upload File…** or **SCP Upload Folder…** (pick, then the remote folder/path) and **SCP Download…** (remote file *or folder* path, then a local folder). Folders are copied recursively (`scp -r`).
 
+### NetBench (virtual networks)
+
+**NetBench** (the menu formerly called *Lab*) is where you build virtual networks to test on: **NetBench → Emulated Network** boots the vendors' real switch images on KVM hosts, and **NetBench → Simulated Network** gives instant simulated switches for quick tries. Overview, Traffic Generator, Appliances and KVM Hosts are in the same menu. The two kinds are described below as the *simulated lab* and the *emulated lab*; the Session Manager folders, the local API (`/api/v1/lab`) and `termwright lab …` keep the name *lab*.
+
 ### Simulated lab
 
 The **Lab** menu - *Emulated Lab*, *Simulated Lab*, and straight to the emulated lab's *Overview*, *Traffic Generator*, *Appliances* and *KVM Hosts* - (or the flask and cube buttons at the top right) opens the Lab window; its *Simulated lab* runs simulated switches on this computer - for trying commands, training, testing scripts, backups, Network Check or the AI agent without real hardware. Each switch is a small SSH server on `127.0.0.1` (a few MB, no virtual machine) with a command line: abbreviations, `?` help, Tab completion, error messages, VLANs, ports, IP interfaces, save, reboot, and ping, traceroute and LLDP between the simulated switches over the cables you draw. It is **not** a real operating system: protocols (STP, LACP, OSPF…) are not run.
@@ -1262,9 +1266,9 @@ The **Lab** menu - *Emulated Lab*, *Simulated Lab*, and straight to the emulated
 
 ### Emulated lab (real VM images on a KVM host)
 
-> New to the emulated lab? [The Emulated Lab guide](EMULATOR_GUIDE.md) goes step by step from preparing the host to the first test, and the same with the AI agent.
+> New to NetBench's emulated network? [The NetBench guide](EMULATOR_GUIDE.md) goes step by step from preparing the host to the first test, and the same with the AI agent.
 
-**The workflow picture.** When the emulated lab opens, a one-page picture shows the nine steps from an empty KVM host to a traffic report, in the light or dark version that matches the theme. Tick **Do not show this when the Emulated Lab opens** and *Close* to stop it appearing; the small **?** next to the lab's name or **Help → Emulated Lab Workflow…** shows it again at any time, and unticking the box there turns the automatic showing back on.
+**The workflow picture.** When the emulated lab opens, a one-page picture shows the nine steps from an empty KVM host to a traffic report, in the light or dark version that matches the theme. Tick **Do not show this when the Emulated Lab opens** and *Close* to stop it appearing; the small **?** next to the lab's name or **Help → NetBench Workflow…** shows it again at any time, and unticking the box there turns the automatic showing back on.
 
 The **emulated lab** (Lab window → *Emulated lab (KVM host)* at the top right) boots the vendors' **own VM images** - the free `.qcow2` images several network operating systems offer - with QEMU/KVM on a **Linux server you reach over SSH**. The real operating system runs, so protocols, APIs and cloud agents work as on a real switch. Your computer only drives the host; nothing of Termwright is installed there.
 

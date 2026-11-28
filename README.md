@@ -48,11 +48,11 @@ Termwright began as a terminal and session manager for network engineers. Today 
 | **Automate** | Logon actions and triggers, Python / VBScript / JavaScript scripts, a command window for many tabs, configuration backups with change detection, checklists, Run and Collect - and a local REST API, a command line and a Python client for the lab. |
 | **Collaborate** | An optional team server of your own: who has which device open, reservations, a shared inventory the server reads from the devices, usage reports, discovery from inside the lab and single sign-on. |
 
-## Network emulation lab
+## NetBench: virtual networks of real switch images
 
 ![The emulated lab: switches from real images on KVM hosts, cabled on the canvas](docs/screenshots/emu-canvas.png)
 
-<p align="center"><i>The emulated lab: switches from real images on KVM hosts, cabled on the canvas; the pages above it - Canvas, Overview, Traffic, Appliances, Hosts - are also under the Lab menu.</i></p>
+<p align="center"><i>NetBench: switches from real images on KVM hosts, cabled on the canvas; the pages above it - Canvas, Overview, Traffic, Appliances, Hosts - are also under the NetBench menu.</i></p>
 
 ![The emulated lab workflow in nine steps: prerequisites, add a host, pick an appliance, get the disk image, build the topology, create traffic streams, analyse and save the report, capture and replay, and line rate with TRex; the AI assistant can do steps 2 to 9](docs/assets/emulation-workflow-dark.png)
 

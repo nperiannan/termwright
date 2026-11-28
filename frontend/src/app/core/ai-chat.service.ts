@@ -38,7 +38,7 @@ export const AGENT_TOOLS = [
   { k: 'open', name: 'Connect to saved sessions', what: 'Finds saved sessions by folder, name or address and connects with their saved login' },
   { k: 'log', name: 'Logger', what: 'Logs a tab to a file in the log folder - also in Read only' },
   { k: 'record', name: 'Recorder', what: 'Records a tab with a marker for each command - also in Read only' },
-  { k: 'lab', name: 'Emulated lab', what: 'Sees the emulated lab (switches, cables, LAGs, KVM hosts, events), adds and starts switches, cables, configures them on their consoles, runs traffic tests, captures packets and checks links' },
+  { k: 'lab', name: 'NetBench (emulated network)', what: 'Sees the emulated lab (switches, cables, LAGs, KVM hosts, events), adds and starts switches, cables, configures them on their consoles, runs traffic tests, captures packets and checks links' },
   { k: 'snmp', name: 'SNMP', what: 'Reads devices with SNMP (get, walk, tables, MIB lookups, received traps) with the credentials of their saved sessions; a Set follows the permission above and always asks on production sessions' },
   { k: 'http', name: 'API client', what: 'Sends REST API requests with the saved API sessions (their login and secrets stay in Termwright), runs, saves and imports collections; POST, PUT, PATCH and DELETE follow the permission above and always ask on production sessions' },
   { k: 'device', name: 'Device facts and type', what: 'Reads the facts of saved sessions (model, version, serial number, uptime), identifies a session\'s device type with the Detect patterns and sets it after asking - logging in in the background with the saved login' },

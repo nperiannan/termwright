@@ -776,7 +776,7 @@ export class Tabs {
     const open = this.tabs().find(t => t.kind === 'lab' && t.labKind === kind);
     if (open) { this.activeId.set(open.id); return; }
     const s = await this.backend.newSessionDefaults();
-    const name = kind === 'emu' ? 'Emulated Lab' : 'Simulated Lab';
+    const name = kind === 'emu' ? 'NetBench' : 'NetBench · Simulated';
     const tv: TabView = {
       id: 'lab-' + kind, title: (kind === 'emu' ? '⬡ ' : '⚗ ') + name, state: 'connected', message: '', info: name,
       session: { ...s, name, path: '' }, logFile: '', cols: 0, rows: 0, locked: false, kind: 'lab', labKind: kind, parentId: '', home: '', recording: false,

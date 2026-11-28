@@ -288,9 +288,9 @@ func buildMenu(app *App, lang string) *menu.Menu {
 	add(xfer, "File Servers (TFTP, FTP, HTTP)...", "file-servers")
 	add(xfer, "Network Check (Reachability, iPerf3)...", "net-check")
 
-	lab := m.AddSubmenu(t("Lab"))
-	add(lab, "Emulated Lab", "lab-emu")
-	add(lab, "Simulated Lab", "lab-sim")
+	lab := m.AddSubmenu(t("NetBench"))
+	add(lab, "Emulated Network", "lab-emu")
+	add(lab, "Simulated Network", "lab-sim")
 	lab.AddSeparator()
 	add(lab, "Overview", "lab-overview")
 	add(lab, "Traffic Generator", "lab-traffic")
@@ -352,7 +352,7 @@ func buildMenu(app *App, lang string) *menu.Menu {
 
 	help := m.AddSubmenu(t("Help"))
 	add(help, "Welcome...", "welcome")
-	add(help, "Emulated Lab Workflow...", "lab-workflow")
+	add(help, "NetBench Workflow...", "lab-workflow")
 	add(help, "User Guide", "user-guide")
 	add(help, "Connect an AI App...", "connect-ai")
 	add(help, "Check for Updates...", "check-updates")

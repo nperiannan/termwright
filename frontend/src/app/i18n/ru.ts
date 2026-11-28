@@ -5707,6 +5707,11 @@ const ru: Record<string, string> = {
   'All kept': 'Все сохранённые',
   'Events of the Last Days': 'События за последние дни',
   'How many days (today counts as one)': 'Сколько дней (сегодня считается одним)',
+  // ---- NetBench (бывшая «Лаборатория») ----
+  'NetBench': 'NetBench', 'NetBench · Simulated': 'NetBench · симуляция', 'Emulated Network': 'Эмулированная сеть', 'Simulated Network': 'Симулированная сеть',
+  'NetBench Workflow...': 'Рабочий процесс NetBench...', 'NetBench workflow': 'Рабочий процесс NetBench', 'The nine steps of the NetBench workflow': 'Девять шагов рабочего процесса NetBench',
+  'NetBench · Emulated Network': 'NetBench · эмулированная сеть', 'NetBench · Simulated Network': 'NetBench · симулированная сеть', 'NetBench Overview': 'Обзор NetBench',
+  'NetBench workflow: the nine steps from an empty host to a traffic report': 'Рабочий процесс NetBench: девять шагов от пустого хоста до отчёта о трафике', 'Do not show this when NetBench opens': 'Не показывать при открытии NetBench', 'NetBench (emulated network)': 'NetBench (эмулированная сеть)',
 };
 
 export default ru;

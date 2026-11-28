@@ -1,6 +1,6 @@
-# Emulated Lab: a guide from the host to the first test
+# NetBench (emulated network): a guide from the host to the first test
 
-This guide takes you through the emulated lab in the order you do the work: prepare a Linux host, let Termwright set it up, get images, make an image from an ISO, build a topology, spread it over several hosts, send traffic, run a complete test - and then do the same by asking the AI agent. The [User Guide](USER_GUIDE.md#emulated-lab-real-vm-images-on-a-kvm-host) describes every screen in detail; this guide is the path through them.
+This guide takes you through NetBench - Termwright's virtual network of real switch images (formerly the Lab menu) - in the order you do the work: prepare a Linux host, let Termwright set it up, get images, make an image from an ISO, build a topology, spread it over several hosts, send traffic, run a complete test - and then do the same by asking the AI agent. The [User Guide](USER_GUIDE.md#emulated-lab-real-vm-images-on-a-kvm-host) describes every screen in detail; this guide is the path through them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/emulation-workflow-dark.png">
@@ -55,7 +55,7 @@ ls -l /dev/kvm                        # present: the kvm module is loaded
 
 ## 2. Add the host and set it up
 
-1. **Lab → KVM Hosts** (or the cube button at the top right, then *Hosts*).
+1. **NetBench → KVM Hosts** (or the cube button at the top right, then *Hosts*).
 2. **＋ Add**: your SSH sessions are listed folder by folder. Tick the host's session and press **Check and Add**.
 3. Termwright logs in and checks: KVM (`/dev/kvm`), QEMU (`qemu-system-x86_64`, `qemu-img`), libguestfs, free vCPU, memory and disk, password-less sudo and the NAT network. The host shows a badge: **ready**, **needs set up** or **N to fix**, and what each check found.
 4. **Set Up QEMU/KVM…** fixes what is missing. It shows the commands first, asks for the sudo password when sudo needs one (it goes to sudo on the host only and is not saved), then installs QEMU and its tools from the distribution's packages, loads the KVM module when `/dev/kvm` is missing and adds your user to the `kvm` group - with a live log. The host is checked again at the end. The switches still run as your user, not as root.
@@ -74,7 +74,7 @@ When the host shows **ready**, its vCPU, memory and disk appear with the ways it
 
 ## 3. Get images (appliances)
 
-**Lab → Appliances** is the page of the images and what is made from them. The images are listed by family on the left, each with a state: *this computer*, *on the host*, *to download*, *downloading*, *copying*.
+**NetBench → Appliances** is the page of the images and what is made from them. The images are listed by family on the left, each with a state: *this computer*, *on the host*, *to download*, *downloading*, *copying*.
 
 You can get an image in four ways:
 
@@ -129,7 +129,7 @@ The first port of every switch is its management port. Choose how it is reached 
 
 ## 5. Build a topology on the canvas
 
-1. **Lab → Emulated Lab**, then **Topology ▾ → New Topology…**.
+1. **NetBench → Emulated Network**, then **Topology ▾ → New Topology…**.
 2. Pick the devices on the left (grouped by operating system); each row gets its software version, how many, the names (`{n}` is the number: `access-{n}`) and its role.
 3. Choose the **cabling**: leaf-spine, ring, line, full mesh, star or no links; the **host** (each with what it has free); the **management** (4.3); and **Start now**.
 4. The switches appear on the canvas while they boot: *copying the image*, *booting*, *day-0 config 3/5*, *running*. The **Events** pane at the bottom lists every step, with the reason when one fails.
@@ -168,7 +168,7 @@ Working on the canvas:
 
 The traffic generator is built in: test ports on free switch ports send and count frames; nothing extra to install on the hosts but python3.
 
-1. **Lab → Traffic Generator** (or the Traffic tab of the lab).
+1. **NetBench → Traffic Generator** (or the Traffic tab of the lab).
 2. **＋ Test Port**: *Where: Switch port* - the switch and a free port (it is like a tester's port cabled there) - or *Host network card* for a spare card of a host cabled to a **real** switch. Give it an address (`10.10.0.1/24`, or `dhcp`), and a gateway for routed streams.
 3. **＋ L2 Stream / ＋ L3 Stream** - or **Quick Tests…**, which builds a stream or a test from a few questions: latency, jitter, loss under load, RFC 2544 throughput, bad packets, fuzzing, VLAN isolation, MTU, 802.1X clients, DHCP, VRRP and BFD failover, **TCP sessions** and a **blocked TCP port** (ACL).
 4. A stream has its type (UDP, TCP SYN, ICMP, ARP, raw, custom frame, pcap replay or **TCP Session**), its size, rate (frames a second, Mbit/s or % of line rate), how long, VLAN, priority, DSCP and headers (QinQ, MPLS, GRE, VXLAN), and **what makes it pass**: loss and latency at most so much, or *should be dropped*.

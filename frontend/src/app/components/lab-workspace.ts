@@ -53,8 +53,8 @@ export function nextDevName(name: string, used: Set<string>) {
   <div class="ws" [style.--ctbh.px]="page() === 'new' ? 0 : tbMode() === 'labels' ? 54 : 44" (click)="menu.set(null); topos.set(null); mgOpen.set(false); hsOpen.set(false); moreOpen.set(null)" [style.grid-template-rows]="'auto minmax(0, 1fr) ' + (dockLow() ? 40 : dockH()) + 'px 26px'">
         @if (pcWin() && pcDev(); as d) { <app-pc-window [dev]="d" [links]="pcLinks(d)" [testers]="traf()?.testers ?? []" (closed)="pcWin.set('')" (console)="pcWin.set(''); console(d)" (capture)="pcCapture(d, $event)" (screen)="pcWin.set(''); screenDev.set(d)" /> }
     <div class="tb">
-      <b class="lname">{{ emu() ? tr('Emulated Lab') : tr('Simulated Lab') }}</b>
-      @if (emu()) { <button type="button" class="lhelp" (click)="ui.open('labWorkflow'); $event.stopPropagation()" [title]="tr('Emulated Lab workflow: the nine steps from an empty host to a traffic report')" [attr.aria-label]="tr('Emulated Lab workflow')"><app-icon name="help" [size]="16" /></button> }
+      <b class="lname">{{ emu() ? tr('NetBench') : tr('NetBench · Simulated') }}</b>
+      @if (emu()) { <button type="button" class="lhelp" (click)="ui.open('labWorkflow'); $event.stopPropagation()" [title]="tr('NetBench workflow: the nine steps from an empty host to a traffic report')" [attr.aria-label]="tr('Emulated Lab workflow')"><app-icon name="help" [size]="16" /></button> }
       @if (emu()) { <span class="topo" (click)="openTopos(); $event.stopPropagation()" [title]="tr('Topologies: save, open, new')"><span class="muted tl">{{ tr('Topology') }}</span> <b>{{ st()?.topology || tr('Untitled') }}</b> ▾</span>
         @if (topos(); as tl) {
           <div class="topos" (click)="$event.stopPropagation()">
