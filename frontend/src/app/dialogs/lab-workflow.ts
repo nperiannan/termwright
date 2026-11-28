@@ -17,14 +17,14 @@ export function labWorkflowHidden(): boolean {
   imports: [Icon],
   template: `
   <div class="modal-backdrop" (click)="close()">
-    <div class="modal lwf" role="dialog" [attr.aria-label]="tr('Emulated Lab workflow')" (click)="$event.stopPropagation()">
+    <div class="modal lwf" role="dialog" [attr.aria-label]="tr('NetBench workflow')" (click)="$event.stopPropagation()">
       <div class="modal-head"><span class="mh-ic"><app-icon name="topology" [size]="17" /></span>
-        <span class="mh-t">{{ tr('Emulated Lab workflow') }}<span class="mh-s">{{ tr('From an empty KVM host to a traffic report') }}</span></span>
+        <span class="mh-t">{{ tr('NetBench workflow') }}<span class="mh-s">{{ tr('From an empty KVM host to a traffic report') }}</span></span>
         <span class="spacer"></span>
         <button type="button" class="x" (click)="close()" [attr.aria-label]="tr('Close')" [title]="tr('Close')"><app-icon name="close" [size]="14" /></button></div>
-      <div class="lwf-body"><img [src]="src()" [alt]="tr('The nine steps of the Emulated Lab workflow')" draggable="false" /></div>
+      <div class="lwf-body"><img [src]="src()" [alt]="tr('The nine steps of the NetBench workflow')" draggable="false" /></div>
       <div class="lwf-foot">
-        <label class="chk"><input type="checkbox" [checked]="hide()" (change)="setHide($any($event.target).checked)" name="hide" /> {{ tr('Do not show this when the Emulated Lab opens') }}</label>
+        <label class="chk"><input type="checkbox" [checked]="hide()" (change)="setHide($any($event.target).checked)" name="hide" /> {{ tr('Do not show this when NetBench opens') }}</label>
         <span class="spacer"></span>
         <button type="button" class="primary" (click)="close()">{{ tr('Close') }}</button>
       </div>

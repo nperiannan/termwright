@@ -1,6 +1,6 @@
-# Emulated Lab: a guide from the host to the first test
+# NetBench (emulated network): a guide from the host to the first test
 
-This guide takes you through the emulated lab in the order you do the work: prepare a Linux host, let Termwright set it up, get images, make an image from an ISO, build a topology, spread it over several hosts, send traffic, run a complete test - and then do the same by asking the AI agent. The [User Guide](USER_GUIDE.md#emulated-lab-real-vm-images-on-a-kvm-host) describes every screen in detail; this guide is the path through them.
+This guide takes you through NetBench - Termwright's virtual network of real switch images (formerly the Lab menu) - in the order you do the work: prepare a Linux host, let Termwright set it up, get images, make an image from an ISO, build a topology, spread it over several hosts, send traffic, run a complete test - and then do the same by asking the AI agent. The [User Guide](USER_GUIDE.md#emulated-lab-real-vm-images-on-a-kvm-host) describes every screen in detail; this guide is the path through them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/emulation-workflow-dark.png">
@@ -55,7 +55,7 @@ ls -l /dev/kvm                        # present: the kvm module is loaded
 
 ## 2. Add the host and set it up
 
-1. **Lab → KVM Hosts** (or the cube button at the top right, then *Hosts*).
+1. **NetBench → KVM Hosts** (or the cube button at the top right, then *Hosts*).
 2. **＋ Add**: your SSH sessions are listed folder by folder. Tick the host's session and press **Check and Add**.
 3. Termwright logs in and checks: KVM (`/dev/kvm`), QEMU (`qemu-system-x86_64`, `qemu-img`), libguestfs, free vCPU, memory and disk, password-less sudo and the NAT network. The host shows a badge: **ready**, **needs set up** or **N to fix**, and what each check found.
 4. **Set Up QEMU/KVM…** fixes what is missing. It shows the commands first, asks for the sudo password when sudo needs one (it goes to sudo on the host only and is not saved), then installs QEMU and its tools from the distribution's packages, loads the KVM module when `/dev/kvm` is missing and adds your user to the `kvm` group - with a live log. The host is checked again at the end. The switches still run as your user, not as root.
@@ -74,7 +74,7 @@ When the host shows **ready**, its vCPU, memory and disk appear with the ways it
 
 ## 3. Get images (appliances)
 
-**Lab → Appliances** is the page of the images and what is made from them. The images are listed by family on the left, each with a state: *this computer*, *on the host*, *to download*, *downloading*, *copying*.
+**NetBench → Appliances** is the page of the images and what is made from them. The images are listed by family on the left, each with a state: *this computer*, *on the host*, *to download*, *downloading*, *copying*.
 
 You can get an image in four ways:
 
@@ -129,7 +129,7 @@ The first port of every switch is its management port. Choose how it is reached 
 
 ## 5. Build a topology on the canvas
 
-1. **Lab → Emulated Lab**, then **Topology ▾ → New Topology…**.
+1. **NetBench → Emulated Network**, then **Topology ▾ → New Topology…**.
 2. Pick the devices on the left (grouped by operating system); each row gets its software version, how many, the names (`{n}` is the number: `access-{n}`) and its role.
 3. Choose the **cabling**: leaf-spine, ring, line, full mesh, star or no links; the **host** (each with what it has free); the **management** (4.3); and **Start now**.
 4. The switches appear on the canvas while they boot: *copying the image*, *booting*, *day-0 config 3/5*, *running*. The **Events** pane at the bottom lists every step, with the reason when one fails.
@@ -137,6 +137,11 @@ The first port of every switch is its management port. Choose how it is reached 
 Working on the canvas:
 
 - **Add Link**: click two switches - each click takes that switch's next free port (Alt-click to choose the port). Right-click a cable to **Pull** it (the link goes down on both switches), **Plug In** or remove it.
+- **Duplicate** (right-click a switch, or select it and press **Ctrl+D**; **Ctrl+C** then **Ctrl+V** works too): a copy with the next free name (`5520-24t-1` → `5520-24t-2`), the next serial number and base MAC that no switch in the lab has (stack members get the next serials too), a free management address, and the same model, modules, vCPU, memory, disk and host - running **the software the original runs now**, with no configuration. When the original was upgraded on the switch (it reports 33.6.1.14, its image is 33.4.1.15), the copy uses an image of that version from Appliances, or else a copy of its disk whose configuration is set back to factory default on its first boot (the device type's factory-default commands, e.g. `unconfigure switch all` - one more restart). Copies are placed as the topology is laid out: in the free places beside the original in its row, then the rows below - never on top of another device; several selected switches are copied as a block of the same shape, with the cables between them. A copy is not cabled and not started (▶ Start in the message).
+- **Duplicate Several…** asks how many (up to 500) and what each copy gets: **a fresh switch from its image** (its version shown), **a fresh switch with the software it runs now** (offered when that differs; the default), or **its software and configuration** - its disk is copied (a running switch pauses a moment), so the copies have its VLANs, ports, users and software; a warning reminds that addresses, router-ids, VRRP/MLAG peers and LAGs are copied too and clash once a copy is cabled into the same network. It can also cable each copy to the original's neighbours (next free ports) and start them. The choice is kept for next time.
+- **Events** shows **Today**, **Yesterday and today** (the default), **Last N days** or **All kept** - chosen in the Events bar or in Settings → Files & Folders, kept across restarts; search goes through all of it. Events are kept on disk for 30 days (Settings: *Keep … days of Events on disk*).
+- **No persona after a kernel update on the host**: persona files are written with libguestfs, which reads the host's kernel. A kernel update installs a new `/boot/vmlinuz-*` that only root can read, and then new switches start as the plain image (the switch shows *Persona: libguestfs cannot start…*). The host check names the kernel; **Set Up QEMU/KVM** makes it readable and installs a hook that keeps later kernels readable; on hosts with password-less sudo Termwright makes it readable by itself. Then select the switches → **Configure → Persona → Apply**.
+- **Check Persona Again** (right-click; with several selected, all of them): asks each running switch on its console which model it is. A *no persona* badge left by a check that ran before the switch's CLI answered fully (many switches booting at once on a busy host) goes away when the switch shows its model; the check also retries by itself up to three times, and the facts Termwright reads after boot clear it too.
 - **Console**: double-click a switch. **SSH**: right-click → SSH. Each topology has a folder in the Session Manager (*Emulated Lab → <topology>*) with an SSH session per switch (*Mgmt*) and a console session per switch (*Console*).
 - **Configure…** sets vCPU, memory, disk, the persona (the model, serial numbers and MACs it acts as, for images that support it) and the day-0 commands.
 - **Start All / Stop All**, **Restart**, **Back to Day 0** (a fresh disk, day 0 typed again) and **Delete** are on the toolbar and the right-click menu.
@@ -148,13 +153,14 @@ Working on the canvas:
 ## 6. Use several hosts
 
 1. Add and set up each host as in section 2.
-2. In **Add Switches** (or New Topology) choose another checked host for the new switches; the canvas can draw an area round each host (*Hosts → Areas*).
+2. **Where new devices go.** The **host chip** in the lab's header (★ and the host's name) shows where a device you add is made, with four small bars for that host's CPU, memory, disk and network, the number of hosts, and a red dot when any host is above 90 %. Click it for the **Hosts** table: every host on one row with its switches, CPU, memory, disk of the lab folder and network port (in / out now, against the port's speed), sortable and filtered, read every 6 s. Click a row - or a host in the **Hosts** block at the top of the right panel (the busiest first), or the palette's **Add to ★** list - to make it the host new devices go to; the choice is kept per topology. Green is under 70 %, amber to 90 %, red above; hover a bar for the exact numbers. ↗ opens the host in Hosts, − removes it (allowed once no switch of this topology is on it). In **Add Switches** the host starts as the ★ one, and the cabling starts as *none* when the lab has switches: a shape joins only the new switches unless you tick *Also cable them to switches already in the lab*, so nothing is cabled to another host unless you choose it. The canvas can draw an area round each host (*Hosts → Areas*).
 3. **Cables between hosts** are UDP between the hosts' addresses; a new cable between two hosts works once both of its switches restart.
 4. **Move to Host** (right-click a switch) moves a switch:
    - **Live (No Downtime)** - while it runs (TCP 29400-29999 between the hosts, KVM on both);
    - **Save, Copy and Resume** (or **Copy Its Disk** when it is stopped) - its disk and state go along, about a minute off;
    - **From Its Image** - it boots there from day 0.
-5. The **hosts** button in the lab's header shows each host's switches, vCPU, memory and load, its management and the cables between hosts.
+5. The **management** button next to the host chip shows each host's switches, vCPU, memory and load, its management and the cables between hosts.
+6. A topology whose switches are all deleted belongs to no host: its next device is made on the ★ host, and the old host can be removed.
 
 ---
 
@@ -162,7 +168,7 @@ Working on the canvas:
 
 The traffic generator is built in: test ports on free switch ports send and count frames; nothing extra to install on the hosts but python3.
 
-1. **Lab → Traffic Generator** (or the Traffic tab of the lab).
+1. **NetBench → Traffic Generator** (or the Traffic tab of the lab).
 2. **＋ Test Port**: *Where: Switch port* - the switch and a free port (it is like a tester's port cabled there) - or *Host network card* for a spare card of a host cabled to a **real** switch. Give it an address (`10.10.0.1/24`, or `dhcp`), and a gateway for routed streams.
 3. **＋ L2 Stream / ＋ L3 Stream** - or **Quick Tests…**, which builds a stream or a test from a few questions: latency, jitter, loss under load, RFC 2544 throughput, bad packets, fuzzing, VLAN isolation, MTU, 802.1X clients, DHCP, VRRP and BFD failover, **TCP sessions** and a **blocked TCP port** (ACL).
 4. A stream has its type (UDP, TCP SYN, ICMP, ARP, raw, custom frame, pcap replay or **TCP Session**), its size, rate (frames a second, Mbit/s or % of line rate), how long, VLAN, priority, DSCP and headers (QinQ, MPLS, GRE, VXLAN), and **what makes it pass**: loss and latency at most so much, or *should be dropped*.

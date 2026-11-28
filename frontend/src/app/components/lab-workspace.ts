@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, Signal, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChartSeries } from './traffic-chart';
@@ -12,7 +12,7 @@ import { RadiusDialog } from './radius-dialog';
 import { VmScreen } from './vm-screen';
 import { LabOverview, OverviewAct } from './lab-overview';
 import { CmdPalette, PaletteCmd } from './cmd-palette';
-import type { LabHub, LabNote } from '../core/models';
+import type { EmuHostStat, LabEvent, LabHub, LabNote } from '../core/models';
 import { LabService } from '../core/lab.service';
 import { Backend, errText } from '../core/backend';
 import { LOCAL_HOST, EmuHostNIC, EmuServer, LabHubDetail, EmuBoard, EmuClientState, EmuSTPState, EmuVRRPState, EmuBFDState, EmuEncap, EmuCapture, EmuPacket, EmuPacketDetail, EmuStream, EmuStreamResult, EmuTester, EmuTrafficView, EmuDeviceType, EmuHostUse, EmuTemplate, EmuTopoInfo, LabDevice, LabLag, LabLink, LabModel, EmuChange } from '../core/models';
@@ -38,15 +38,23 @@ type Pal = { key: string; name: string; sub: string; group: string; ver: string;
 /** The lab as a workspace tab: device palette, canvas with cables, the
  *  selected switch, the topology summary and the Events log. */
 import { LabServer } from './lab-server';
+/** The next free name like name: 5520-24t-1 → 5520-24t-2 (the highest number in use + 1), core → core-2 (as the backend's emuNextName). */
+export function nextDevName(name: string, used: Set<string>) {
+  const m = /^(.*?)(\d+)$/.exec(name), base = m ? m[1] : name + '-', width = m ? m[2].length : 0;
+  let hi = 1;
+  for (const n of used) if (n.startsWith(base)) { const r = n.slice(base.length); if (/^\d+$/.test(r)) hi = Math.max(hi, +r); }
+  for (let k = hi + 1; ; k++) { let s = String(k); if (width > 1 && s.length < width) s = '0'.repeat(width - s.length) + s; if (!used.has(base + s)) return base + s; }
+}
+
 @Component({
   selector: 'app-lab-workspace',
   imports: [FormsModule, DecimalPipe, NgTemplateOutlet, Icon, TrafficQuick, ReportMenu, TrafficEngines, LabServer, LabConfigure, LabHosts, LabAppliances, LabNew, TerminalView, DevIcon, PacketView, PacketWindow, TrafficTests, PcWindow, TvBar, TvHead, StreamDetail, TrafficPage, TrafficStats, TrafficLibrary, RadiusDialog, VmScreen, LabOverview, CmdPalette],
   template: `
-  <div class="ws" [style.--ctbh.px]="page() === 'new' ? 0 : tbMode() === 'labels' ? 54 : 44" (click)="menu.set(null); topos.set(null); mgOpen.set(false); moreOpen.set(null)" [style.grid-template-rows]="'auto minmax(0, 1fr) ' + (dockLow() ? 40 : dockH()) + 'px 26px'">
+  <div class="ws" [style.--ctbh.px]="page() === 'new' ? 0 : tbMode() === 'labels' ? 54 : 44" (click)="menu.set(null); topos.set(null); mgOpen.set(false); hsOpen.set(false); moreOpen.set(null)" [style.grid-template-rows]="'auto minmax(0, 1fr) ' + (dockLow() ? 40 : dockH()) + 'px 26px'">
         @if (pcWin() && pcDev(); as d) { <app-pc-window [dev]="d" [links]="pcLinks(d)" [testers]="traf()?.testers ?? []" (closed)="pcWin.set('')" (console)="pcWin.set(''); console(d)" (capture)="pcCapture(d, $event)" (screen)="pcWin.set(''); screenDev.set(d)" /> }
     <div class="tb">
-      <b class="lname">{{ emu() ? tr('Emulated Lab') : tr('Simulated Lab') }}</b>
-      @if (emu()) { <button type="button" class="lhelp" (click)="ui.open('labWorkflow'); $event.stopPropagation()" [title]="tr('Emulated Lab workflow: the nine steps from an empty host to a traffic report')" [attr.aria-label]="tr('Emulated Lab workflow')"><app-icon name="help" [size]="16" /></button> }
+      <b class="lname">{{ emu() ? tr('NetBench') : tr('NetBench · Simulated') }}</b>
+      @if (emu()) { <button type="button" class="lhelp" (click)="ui.open('labWorkflow'); $event.stopPropagation()" [title]="tr('NetBench workflow: the nine steps from an empty host to a traffic report')" [attr.aria-label]="tr('Emulated Lab workflow')"><app-icon name="help" [size]="16" /></button> }
       @if (emu()) { <span class="topo" (click)="openTopos(); $event.stopPropagation()" [title]="tr('Topologies: save, open, new')"><span class="muted tl">{{ tr('Topology') }}</span> <b>{{ st()?.topology || tr('Untitled') }}</b> ▾</span>
         @if (topos(); as tl) {
           <div class="topos" (click)="$event.stopPropagation()">
@@ -95,6 +103,38 @@ import { LabServer } from './lab-server';
       }
       @if (jobs().length) { <a class="jobs" (click)="dock.set('events'); $event.stopPropagation()" [title]="jobsTip()"><i class="spin"></i><span>{{ jobs()[0] }}</span>@if (jobs().length > 1) { <b>+{{ jobs().length - 1 }}</b> }</a> }
       <span class="sp"></span>
+      @if (emu() && hstats().length) { @let tg = tgtStat();
+        <span class="hsw">
+          <button type="button" class="hchip" (click)="hsOpen.set(!hsOpen()); mgOpen.set(false); $event.stopPropagation()" [title]="tr('New devices go to {0}. Click for every host: CPU, memory, disk and network', tgtName())">
+            <span class="star">★</span><b>{{ tgtName() }}</b>
+            @if (tg) { <span class="mm">@for (k of HSK; track k) { <i [title]="hsTip(tg, k)"><b [class]="lvl(met(tg, k))" [style.height.%]="bar(met(tg, k))"></b></i> }</span> }
+            <span class="muted">· {{ hstats().length === 1 ? tr('1 host') : tr('{0} hosts', hstats().length) }}</span>
+            @if (hot(); as n) { <i class="hot" [title]="tr('{0} above 90 % (CPU, memory, disk or network)', n)"></i> }
+            <span class="muted">▾</span>
+          </button>
+          @if (hsOpen()) {
+            <div class="hsp" (click)="$event.stopPropagation()" role="dialog" [attr.aria-label]="tr('Hosts')">
+              <div class="hsph"><b>{{ tr('Hosts') }}</b><span class="muted">{{ hstats().length }} · {{ tr('{0} switches', hsTotal()) }}</span><span class="sp"></span>
+                <input class="hsq" [ngModel]="hsQ()" (ngModelChange)="hsQ.set($event)" [placeholder]="tr('Filter…')" spellcheck="false" />
+                <button type="button" class="sm" (click)="hsOpen.set(false); wizard()">＋ {{ tr('Add Host') }}</button></div>
+              <div class="hstw"><table class="hst">
+                <tr><th></th>@for (c of HSCOLS; track c.k) { <th [class.s]="hsSort().k === c.k" (click)="sortHs(c.k)">{{ tr(c.t) }}@if (hsSort().k === c.k) { {{ hsSort().desc ? '▾' : '▴' }} }</th> }<th></th></tr>
+                @for (h of hsRows(); track h.host) {
+                  <tr [class.tg]="h.host === tgt()" (click)="setTarget(h.host)" [title]="tr('Click: new devices go to {0}', h.name)">
+                    <td><i class="hd" [style.background]="hcol(h.host)"></i></td>
+                    <td class="hn">@if (h.host === tgt()) { <span class="star">★</span> }<b>{{ h.name }}</b><span class="muted ha">{{ h.addr }}</span></td>
+                    <td class="muted num">{{ h.switches }}</td>
+                    @if (h.err) { <td colspan="4" class="muted">✗ {{ tr('not reachable') }} <span class="xs">{{ h.err }}</span></td> }
+                    @else { @for (k of HSK; track k) { <td [title]="hsTip(h, k)"><span class="hm"><span class="num">{{ pctTxt(met(h, k)) }}</span><span class="hb"><i [class]="lvl(met(h, k))" [style.width.%]="bar(met(h, k))"></i></span>@if (k === 'net') { <span class="muted xs">{{ netTxt(h) }}</span> }</span></td> } }
+                    <td class="hx" (click)="$event.stopPropagation()"><a (click)="openHost(h.host)" [title]="tr('Open it in Hosts')">↗</a><a [class.dis]="h.switches > 0" (click)="h.switches > 0 ? null : removeHost(h.host)" [title]="h.switches > 0 ? tr('{0} switches of this topology run there: move or delete them first', h.switches) : tr('Remove Host…')">−</a></td>
+                  </tr>
+                }
+              </table></div>
+              <div class="hspf"><span>{{ tr('Click a row: new devices go there') }}</span><span class="sp"></span><span class="lg"><i class="lv-g"></i>&lt;70 %<i class="lv-y"></i>70-90<i class="lv-r"></i>&gt;90</span><span>{{ tr('every 6 s') }}</span></div>
+            </div>
+          }
+        </span>
+      }
       @if (emu() && devs().length) {
         <span class="mgw">
           <button type="button" class="mgb" (click)="mgOpen.set(!mgOpen()); $event.stopPropagation()" [title]="tr('The hosts of this topology: their use, and how the switches’ first port (management) is connected')">@if (multi()) { @for (r of mgRows(); track r.host) { <i class="hd" [style.background]="r.c"></i> } }<span class="mgt">{{ mgSummary() }}</span> ▾</button>
@@ -192,6 +232,7 @@ import { LabServer } from './lab-server';
       @if (page() === 'new') { <app-lab-new [emu]="emu()" [preset]="preset()" (closed)="page.set(''); ghost.set(null)" (changed)="ghost.set($event)" (hostsPage)="page.set('hosts')" (made)="ui.refreshTree()" /> }
       <div class="pal">
         <input class="srch" [(ngModel)]="q" name="pq" [placeholder]="tr('Search devices')" spellcheck="false" />
+        @if (emu() && hstats().length > 1) { <label class="addto" [title]="tr('The host a device you drag onto the canvas is made on')"><span>{{ tr('Add to') }} <span class="star">★</span></span><select [ngModel]="tgt()" (ngModelChange)="setTarget($event)">@for (h of hstats(); track h.host) { <option [value]="h.host" [disabled]="!!h.err">{{ h.name }}{{ h.err ? ' - ' + tr('not reachable') : ' · ' + pctTxt(busy(h)) }}</option> }</select></label> }
         @for (g of groups(); track g.name) {
           <div class="grp"><span>{{ g.name }}</span><span>{{ g.ver }}</span></div>
           @for (p of g.items; track p.key) {
@@ -325,10 +366,14 @@ import { LabServer } from './lab-server';
               @if (emu()) { <a (click)="mdo('screen', d)" [class.off]="!d.running" [title]="tr('What its display shows, and its keyboard')">{{ tr('Screen…') }}</a> }
               <a (click)="mdo('ssh', d)" [class.off]="!d.running">{{ emu() ? 'SSH' : tr('Open Session') }} <kbd>{{ emu() ? d.ssh : '127.0.0.1:' + d.port }}</kbd></a>
               <hr />
+              @if (emu()) { <a (click)="menu.set(null); void dup(dupIds(d))" [title]="tr('A copy next to it: the next name, serial number and MAC; not cabled, stopped')">⧉ {{ dupIds(d).length > 1 ? tr('Duplicate {0}', dupIds(d).length) : tr('Duplicate') }} <kbd>Ctrl+D</kbd></a>
+                <a (click)="menu.set(null); dupAsk(dupIds(d))">⧉ {{ tr('Duplicate Several…') }}</a>
+                <a (click)="menu.set(null); copyDevs(dupIds(d))">{{ tr('Copy') }} <kbd>Ctrl+C</kbd></a><hr /> }
               @if (emu()) { <a (click)="mdo('lags', d)" [class.off]="!d.running">{{ tr('Read Its LAGs') }}</a> }
               <a (click)="mdo('link', d)">{{ tr('Add Link from Here') }}</a>
               @if (emu()) { <a (click)="uplink(d)" [title]="tr('Like a cloud node on a data port: the port joins the host’s network (applies when the switch starts)')">{{ tr('Port on the Host’s Network…') }}</a>
                 @for (u of d.uplinks ?? []; track u) { <a (click)="setUplink(d, u, false)">{{ tr('Take {0} off the Host’s Network', u) }}</a> } }
+              @if (emu() && d.persona?.slots?.length) { <a (click)="menu.set(null); void lab.checkPersona(dupIds(d))" [class.off]="!d.running" [title]="tr('Asks the switch on its console which model it is (one or the selected switches); a persona error that was wrong goes away')">✓ {{ dupIds(d).length > 1 ? tr('Check {0} Personas Again', dupIds(d).length) : tr('Check Persona Again') }}</a> }
               @if (emu()) { <a (click)="mdo('reset', d)">{{ tr('Back to Day 0') }}</a> }
               @if (emu()) { <a (click)="menu.set(null); newTester(d)">⇄ {{ tr('Add Test Port…') }}</a> }
               @if (emu()) { @if (mgmtCap(d); as c) { <a (click)="menu.set(null); stopCap(c.key)">◼ {{ tr('Stop the Management Capture') }}</a><a (click)="menu.set(null); dock.set('cap'); capSel.set(c.key); capStarted.set(c.started); loadCaps()">{{ tr('Show the Management Packets') }}</a> }
@@ -464,8 +509,8 @@ import { LabServer } from './lab-server';
             <div class="btns act">@if (emu()) { <button type="button" class="sm" (click)="lab.restart([d.id])" [disabled]="!d.running || lab.busy()">{{ tr('Restart') }}</button> }@else { <button type="button" class="primary sm" (click)="ssh(d)" [disabled]="!d.running">{{ tr('Open Session') }}</button> }
               <button type="button" class="sm" (click)="configure(d)">{{ tr('Configure…') }}</button>@if (emu() && d.computer) { <button type="button" class="sm" (click)="pcWin.set(d.id)">{{ tr('Open Desktop') }}</button> }</div>
             @if (d.restart) { <div class="rsbox"><span>↻ <b>{{ tr('Restart needed') }}</b> {{ tr('It runs with its old settings until it restarts: {0}', d.restart) }}</span></div> }
-            @if (d.error || d.personaError) { <div class="kv alert">@if (d.error) { <span>{{ tr('Problem') }}</span><span class="r"><span class="clamp" [title]="d.error + '\n\n' + tr('All of it is in the Events log.')">{{ brief(d.error) }}</span><a class="evl" (click)="dock.set('events')">{{ tr('Details in Events') }} ›</a>@if (d.running && d.error.startsWith('Day-0')) { <a class="evl" (click)="lab.day0Again(d.id)" [title]="tr('Its disk and configuration stay')">{{ tr('Type Day 0 Again') }}</a> }</span> }
-              @if (d.personaError) { <span>{{ tr('Persona') }}</span><span class="r"><span class="clamp" [title]="d.personaError + '\n\n' + tr('All of it is in the Events log.')">{{ brief(d.personaError) }}</span><a class="evl" (click)="dock.set('events')">{{ tr('Details in Events') }} ›</a></span> }</div> }
+            @if (d.error || d.personaError) { <div class="kv alert">@if (d.error) { <span>{{ tr('Problem') }}</span><span class="r"><span class="clamp" [title]="d.error + '\n\n' + tr('All of it is in the Events log.')">{{ brief(d.error) }}</span><a class="evl" (click)="dock.set('events'); evView.q.set(d.hostname)">{{ tr('Details in Events') }} ›</a>@if (d.running && d.error.startsWith('Day-0')) { <a class="evl" (click)="lab.day0Again(d.id)" [title]="tr('Its disk and configuration stay')">{{ tr('Type Day 0 Again') }}</a> }</span> }
+              @if (d.personaError) { <span>{{ tr('Persona') }}</span><span class="r"><span class="clamp" [title]="d.personaError + '\n\n' + tr('All of it is in the Events log.')">{{ brief(d.personaError) }}</span><a class="evl" (click)="dock.set('events'); evView.q.set(d.hostname)">{{ tr('Details in Events') }} ›</a></span> }</div> }
             @if (emu() && d.board; as bk) { @let bd = boardOf(bk);
               <div class="kv mcu">
                 <span>{{ tr('Board') }}</span><span>{{ bd?.name ?? bk }}@if (bd?.cpu) { <small class="muted"> · {{ bd!.cpu }}</small> }</span>
@@ -587,6 +632,20 @@ import { LabServer } from './lab-server';
             <p class="muted xs">{{ tr('Add Link from a switch port to the cloud: the port goes on the host’s network. One cloud per host, with up to 8 ports.') }}</p>
           </div>
         }
+        @if (emu() && hstats().length) {
+          <h3 class="hsh">{{ tr('Hosts') }} <span class="muted">{{ hstats().length }}</span><span class="sp"></span><a (click)="hsOpen.set(true); $event.stopPropagation()">{{ tr('All') }} ▸</a></h3>
+          <div class="hsb">
+            <div class="hsr hhd"><span></span><span>{{ tr('busiest first') }}</span><span>sw</span>@for (k of HSK; track k) { <span>{{ k === 'mem' ? 'RAM' : k === 'cpu' ? 'CPU' : k === 'disk' ? tr('Disk') : tr('Net') }}</span> }</div>
+            @for (h of hsSide(); track h.host) {
+              <div class="hsr" [class.tg]="h.host === tgt()" (click)="setTarget(h.host)" [title]="tr('Click: new devices go to {0}', h.name)">
+                <i class="hd" [style.background]="hcol(h.host)"></i><span class="hn">@if (h.host === tgt()) { <span class="star">★</span> }{{ h.name }}</span><span class="muted num">{{ h.switches }}</span>
+                @if (h.err) { <span class="muted xs hse">✗ {{ tr('not reachable') }}</span> }
+                @else { @for (k of HSK; track k) { <span class="vb" [title]="hsTip(h, k)"><b [class]="lvl(met(h, k))" [style.height.%]="bar(met(h, k))"></b></span> } }
+              </div>
+            }
+            @if (hstats().length > hsSide().length) { <a class="muted xs hsm" (click)="hsOpen.set(true); $event.stopPropagation()">{{ tr('+ {0} more', hstats().length - hsSide().length) }} · {{ tr('All') }} ▸</a> }
+          </div>
+        }
         <h3>{{ tr('Topology summary') }}</h3>
         <div class="card tbl"><table>
           @for (d of devs(); track d.id) { <tr [class.on]="sel() === d.id" (click)="select(d)"><td><i class="d" [class]="'d ' + stateOf(d)"></i>{{ d.hostname }}</td><td class="mono">{{ emu() ? ':' + d.console : ':' + d.port }}</td><td class="mono">{{ addrOf(d) }}</td></tr> }
@@ -606,7 +665,7 @@ import { LabServer } from './lab-server';
     </ng-template>
     @switch (page()) {
       @case ('configure') { <app-lab-configure [devId]="cfgId()" [emu]="emu()" (closed)="page.set('')" (images)="imgPick.set($event); page.set('images')" /> }
-      @case ('hosts') { <app-lab-hosts [select]="hostPick()" (closed)="page.set(''); hostPick.set('')" /> }
+      @case ('hosts') { <app-lab-hosts [select]="hostPick()" [removeNow]="hostRm()" (closed)="page.set(''); hostPick.set(''); hostRm.set(false)" /> }
     }
     <div class="dock">
       <div class="grip" (pointerdown)="gripDown($event)" [title]="tr('Drag to make the pane taller or shorter')"></div>
@@ -620,6 +679,7 @@ import { LabServer } from './lab-server';
         @if (emu()) { <a [class.on]="dock() === 'log'" (click)="dock.set('log'); loadLog()" [title]="tr('The emulator’s own log: everything the lab does, at the level you choose')">{{ tr('Log') }}</a> }
         @if (emu() && selDev(); as d) { <a [class.on]="dock() === 'console'" (click)="dock.set('console'); loadTail()">{{ tr('{0} console', d.hostname) }}</a><a [class.on]="dock() === 'clog'" (click)="dock.set('clog'); loadClog()" [title]="tr('Everything its console showed since it started, with its Events')">{{ tr('Console Log') }}</a> }
         <span class="sp"></span><span class="muted small hint2">{{ dock() === 'changes' ? tr('What Claude and the API changed, each with Revert') : dock() === 'cpu' ? tr('CPU requests, limits and use of every device') : dock() === 'traffic' ? tr('Test ports send and count frames on switch ports') : dock() === 'cap' ? tr('Both ways on the port, as the switch sends and gets it') : dock() === 'log' ? tr('The emulator’s own log') : dock() === 'clog' ? tr('Its console since it started, with its Events') : dock() === 'inv' ? tr('Every switch under its host: console, management, what it uses now') : dock() === 'events' ? tr('Everything Termwright does to a switch shows here') : (dockTab() ? tr('Live console - day-0 and checks wait while it is connected') : tr('The end of its console; click it to type')) }}</span>
+        @if (dock() === 'events' && emu()) { <select class="evr" [ngModel]="evShowSel()" (ngModelChange)="setEvShow($event)" [title]="tr('Which Events to show (kept in Settings)')"><option value="today">{{ tr('Today') }}</option><option value="">{{ tr('Yesterday and today') }}</option><option value="days">{{ evDays() > 0 ? tr('Last {0} days', evDays()) : tr('Last N days…') }}</option><option value="all">{{ tr('All kept') }}</option></select> }
         @if (dock() === 'console' && dockTab(); as t) { <button type="button" class="sm" (click)="undock()" [title]="tr('Close the connection to its console')">{{ tr('Disconnect') }}</button> }
         @if (dock() === 'inv' && inventory().length > 1) { <button type="button" class="sm" (click)="flipAll()">{{ invClosed().size === inventory().length ? tr('Expand All') : tr('Collapse All') }}</button> }
         @else { <button type="button" class="sm" (click)="copyDock()" [title]="tr('Copy to the clipboard')">{{ tr('Copy') }}</button> }
@@ -745,6 +805,26 @@ import { LabServer } from './lab-server';
         <span class="sp"></span><span class="si">{{ tr('{0} running', counts().on) }} · {{ tr('{0} stopped', counts().off) }}</span>
       }
     </div>
+    @if (dupDlg(); as dd) {
+      <div class="dabg" (click)="dupDlg.set(null)">
+        <div class="dupdlg" (click)="$event.stopPropagation()" role="dialog" [attr.aria-label]="tr('Duplicate')" (keydown.enter)="dupGo()">
+          <h3>{{ dd.ids.length === 1 ? tr('Duplicate {0}', nameOf(dd.ids[0])) : tr('Duplicate {0} switches', dd.ids.length) }}</h3>
+          <label class="f"><span>{{ tr('How many') }}</span><input type="number" min="1" max="500" [(ngModel)]="dd.count" autofocus /></label>
+          <div class="f"><span>{{ tr('Names') }}</span><code class="muted">{{ dupNames(dd) }}</code></div>
+          @let dv = dupVer(dd.ids);
+          <div class="dopts">
+            <label class="dop" [class.on]="dd.mode === 'image'"><input type="radio" name="dupm" value="image" [(ngModel)]="dd.mode" /><span><b>{{ tr('A fresh switch from its image') }}</b><small>{{ dv.image }} · {{ tr('no configuration') }}</small></span></label>
+            @if (dv.differs) { <label class="dop" [class.on]="dd.mode === ''"><input type="radio" name="dupm" value="" [(ngModel)]="dd.mode" /><span><b>{{ tr('A fresh switch with the software it runs now') }}</b><small>{{ dv.runs }} · {{ tr('no configuration') }} · {{ dv.hasImage ? tr('from the image of that version') : tr('its disk is copied and its configuration set back to factory default (one more restart)') }}</small></span></label> }
+            <label class="dop" [class.on]="dd.mode === 'config'"><input type="radio" name="dupm" value="config" [(ngModel)]="dd.mode" /><span><b>{{ tr('Its software and configuration') }}</b><small>{{ dv.runs }} · {{ tr('with its configuration - its disk is copied (a running switch pauses a moment); what it saved is what the copies get') }}</small></span></label>
+          </div>
+          @if (dd.mode === 'config') { <div class="dwarn">⚠ {{ tr('The copies get its whole configuration: addresses on VLANs and loopbacks, router-ids, VRRP and MLAG peers, LAGs. Change them on each copy before you cable it into the same network, or they clash with the original.') }}@if (dd.cables) { <b> {{ tr('With "Cable each copy like the original" they are on the same network as soon as they start.') }}</b> }</div> }
+          <label class="ck"><input type="checkbox" [(ngModel)]="dd.cables" /> {{ tr('Cable each copy like the original') }} <span class="muted">{{ tr('(to the same neighbours, next free ports)') }}</span></label>
+          <label class="ck"><input type="checkbox" [(ngModel)]="dd.start" /> {{ tr('Start them') }}</label>
+          @if (dd.ids.length > 1) { <div class="muted small">{{ tr('The cables between the chosen switches are copied too.') }}</div> }
+          <div class="btns"><button type="button" (click)="dupDlg.set(null)">{{ tr('Cancel') }}</button><button type="button" class="primary" (click)="dupGo()" [disabled]="lab.busy() || !(dd.count >= 1 && dd.count <= 500)">{{ tr('Duplicate') }}</button></div>
+        </div>
+      </div>
+    }
     @if (drawDev(); as d) {
       <div class="dabg" (click)="drawAs.set(null)">
         <div class="dadlg" (click)="$event.stopPropagation()" role="dialog" [attr.aria-label]="tr('Draw As')">
@@ -951,6 +1031,30 @@ import { LabServer } from './lab-server';
       a.on { border-color: var(--accent); } a.off { opacity: .5; } a.hlh { border: 0; background: none; padding: 2px 4px; color: var(--muted); font-size: 11.5px; } i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; } }
     .mini { position: absolute; right: 312px; bottom: 14px; z-index: 6; padding: 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border, var(--line)); box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; line-height: 0;
       svg { background: var(--bg); border-radius: 6px; } .vp { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); stroke-width: 1.2; } }
+    .hsw { position: relative; } .hchip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border, var(--line))); background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 7px; }
+    .star { color: #e3b341; } .mm { display: inline-flex; gap: 2px; align-items: flex-end; height: 16px; } .mm i, .vb { position: relative; display: inline-block; background: color-mix(in srgb, var(--text) 12%, transparent); border-radius: 2px; overflow: hidden; } .mm i { width: 4px; height: 16px; }
+    .mm b, .vb b { position: absolute; left: 0; right: 0; bottom: 0; display: block; } .lv-g { background: #3fb950; } .lv-y { background: #d29922; } .lv-r { background: #f85149; } .lv-u { background: transparent; }
+    .hot { width: 7px; height: 7px; border-radius: 50%; background: #f85149; display: inline-block; }
+    .hsp { position: absolute; right: 0; top: 36px; z-index: 40; width: min(760px, calc(100vw - 40px)); background: var(--surface); border: 1px solid var(--border, var(--line)); border-radius: 10px; box-shadow: 0 18px 40px rgba(0,0,0,.4); }
+    .hsph { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--border, var(--line)); } .hsq { width: 170px; }
+    .hstw { max-height: min(460px, 60vh); overflow: auto; } .hst { border-collapse: collapse; width: 100%; font-size: 12px; } .hst th { position: sticky; top: 0; background: var(--surface); font-size: 10.5px; color: var(--muted); font-weight: 600; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, var(--line)); cursor: pointer; white-space: nowrap; } .hst th.s { color: var(--text); }
+    .hst td { padding: 0 8px; height: 27px; border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); white-space: nowrap; } .hst tr:not(:first-child) { cursor: pointer; } .hst tr:not(:first-child):hover td { background: color-mix(in srgb, var(--text) 4%, transparent); } .hst tr.tg td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+    .hm { display: inline-flex; align-items: center; gap: 6px; } .num { font-variant-numeric: tabular-nums; } .hm .num { min-width: 32px; text-align: right; } .hb { width: 46px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; display: inline-block; } .hb i { display: block; height: 100%; }
+    .hn .ha { margin-left: 6px; } .hd { width: 8px; height: 8px; border-radius: 50%; display: inline-block; } .hx a { padding: 0 5px; color: var(--muted); } .hx a:hover { color: var(--text); } .hx a.dis { opacity: .35; cursor: not-allowed; }
+    .hspf { display: flex; align-items: center; gap: 12px; padding: 7px 12px; font-size: 11.5px; color: var(--muted); } .hspf .lg i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 3px 0 8px; }
+    .addto { display: flex; align-items: center; gap: 6px; margin: 6px 0 4px; font-size: 12px; } .addto select { flex: 1; min-width: 0; }
+    .hsh { display: flex; align-items: center; gap: 6px; } .hsh a { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--accent); cursor: pointer; }
+    .hsb { margin-bottom: 12px; } .hsr { display: grid; grid-template-columns: 10px minmax(0, 1fr) 30px repeat(4, 24px); gap: 5px; align-items: center; height: 24px; padding: 0 4px; border-radius: 5px; font-size: 11.5px; cursor: pointer; }
+    .hsr.hhd { height: 16px; font-size: 10px; color: var(--muted); cursor: default; } .hsr.hhd span:nth-child(n+3) { text-align: center; } .hsr.tg { background: color-mix(in srgb, var(--accent) 10%, transparent); } .hsr:not(.hhd):hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+    .hsr .hn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hsr .num { text-align: right; } .vb { width: 20px; height: 14px; margin: 0 auto; } .hse { grid-column: span 4; } .hsm { display: block; padding: 3px 4px; cursor: pointer; }
+    .evr { height: 24px; font-size: 12px; margin-right: 6px; }
+    .dupdlg { width: min(540px, calc(100vw - 40px)); background: var(--surface); border: 1px solid var(--border, var(--line)); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.45); padding: 14px 16px; }
+    .dupdlg h3 { margin: 0 0 10px; font-size: 14px; } .dupdlg .f { display: flex; align-items: center; gap: 10px; margin: 8px 0; } .dupdlg .f > span { width: 90px; flex: none; color: var(--muted); }
+    .dupdlg .f input { width: 90px; } .dupdlg .f code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dupdlg .ck { display: flex; gap: 8px; align-items: center; margin: 7px 0; flex-wrap: wrap; }
+    .dopts { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; } .dop { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--border, var(--line)); border-radius: 8px; padding: 7px 10px; cursor: pointer; } .dop.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    .dop input { margin-top: 3px; } .dop span { display: flex; flex-direction: column; gap: 2px; } .dop small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+    .dwarn { border: 1px solid color-mix(in srgb, #d29922 50%, transparent); background: color-mix(in srgb, #d29922 10%, transparent); border-radius: 8px; padding: 7px 10px; font-size: 12px; line-height: 1.45; margin: 6px 0; }
+    .dupdlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     .dabg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
     .dadlg { width: min(860px, calc(100vw - 40px)); max-height: calc(100vh - 60px); overflow: auto; background: var(--surface); border: 1px solid var(--border, var(--line)); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.45); display: flex; flex-direction: column; }
     .dah { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); b { font-size: 15px; } }
@@ -1200,6 +1304,11 @@ import { LabServer } from './lab-server';
     .dock { border-top: 1px solid var(--line); background: var(--surface); display: grid; grid-template-rows: 5px 34px minmax(0, 1fr); min-height: 0; }
     .grip { cursor: ns-resize; background: transparent; &:hover { background: var(--accent-soft); } }
     .dtabs button { margin-left: 4px; } .hint2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* every tab of the bottom panel: its search bar and its column headers stay while the rows scroll */
+    .dock app-tv-bar { position: sticky; top: var(--tvtop, -6px); z-index: 3; display: block; background: var(--surface); padding-top: 6px; margin-top: -6px; }
+    .dock .inv, .dock .trt { --tvtop: 0px; --tvbh: 33px; } .dock .inv app-tv-bar, .dock .trt app-tv-bar { padding-top: 0; margin-top: 0; }
+    .dock .ev .evh { top: calc(var(--tvtop, -6px) + var(--tvbh, 38px)); }
+    .dock app-tv-bar ~ table th, .dock app-tv-bar + table th, .dock app-tv-bar ~ * table th { top: calc(var(--tvtop, -6px) + var(--tvbh, 38px)) !important; z-index: 2; }
     .ev div { user-select: text; } .tail { user-select: text; }
     .dtabs { display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line);
       a { padding: 6px 12px; color: var(--muted); font-weight: 500; cursor: pointer; } a.on { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
@@ -1981,7 +2090,7 @@ export class LabWorkspace implements OnDestroy {
   protected hnameFn = (h: string) => this.hname(h);
   protected hcolFn = (h: string) => this.hcol(h);
   addrOfHost(h: string) { const u = this.hostUse().find(x => x.host === h); return (u?.addr || (h === this.st()?.host ? this.st()?.hostInfo?.lanAddr ?? '' : '')).split('/')[0]; }
-  hcol(h: string) { const i = this.hostUse().findIndex(u => u.host === h); return ['#3b8cf6', '#a46cf0', '#1fb5a5', '#e3842a', '#d65db1', '#8fb339'][Math.max(0, i) % 6]; }
+  hcol(h: string) { const u = this.hostUse(); let i = u.findIndex(x => x.host === h); if (i < 0) { const j = this.hstats().filter(x => !u.some(y => y.host === x.host)).findIndex(x => x.host === h); i = j < 0 ? 0 : u.length + j; } return ['#3b8cf6', '#a46cf0', '#1fb5a5', '#e3842a', '#d65db1', '#8fb339', '#e5534b', '#57ab5a', '#c69026', '#6cb6ff'][i % 10]; }
   /** Hosts the switch could move to: the checked hosts without problems. */
   protected moveSel = '';
   useOf(d: LabDevice) { return this.hostUse().find(u => u.host === this.hostOfDev(d)); }
@@ -2370,12 +2479,23 @@ export class LabWorkspace implements OnDestroy {
     // the workflow picture shows once each time an emulated lab opens, unless turned off (Help → Emulated Lab Workflow… shows it any time)
     effect(() => { if (this.visible() && this.emu() && !this.wfAsked) { this.wfAsked = true; if (!labWorkflowHidden()) setTimeout(() => this.ui.open('labWorkflow'), 0); } });
     effect(() => { if (this.visible()) { this.lab.kind.set(this.emu() ? 'emu' : 'sim'); this.lab.watch('ws-' + this.tab().id, true); void this.lab.refresh(); } else this.lab.watch('ws-' + this.tab().id, false); });
-    this.timer = setInterval(() => { if (this.visible() && this.emu() && this.dock() === 'console') void this.loadTail(); if (this.visible() && this.emu() && this.dock() === 'log') void this.loadLog(); if (this.visible() && this.emu() && (this.dock() === 'changes' || ++this.chTick % 10 === 1)) void this.loadChanges(); if (this.visible() && this.emu() && this.dock() === 'cap' && this.capCur()?.running) void this.loadCaps(); if (this.visible() && this.emu() && this.dock() !== 'cap' && ++this.capTick % 5 === 1) void this.backend.emuCaptures().then(c => this.caps.set(c ?? []), () => undefined); if (this.visible() && this.emu() && !this.trafTimer && (this.dock() === 'traffic' || this.page() === 'traffic' || !this.traf() || ++this.trafTick % 5 === 0)) void this.loadTraf(); }, 3000);
+    effect(() => { const k = this.tgtKey(); untracked(() => this.tgtPick.set(this.lsGet(k, ''))); });
+    effect(() => { const t = this.tgt(); untracked(() => this.lab.target.set(this.emu() ? t : '')); });
+    effect(() => { if (this.visible() && this.emu()) untracked(() => void this.loadHs()); });
+    effect(() => { const q = this.evView.q(); untracked(() => this.findEvents(q)); });
+    effect(() => { const ev = this.st()?.events; const last = ev?.[ev.length - 1]?.at; const open = this.dock() === 'events'; untracked(() => { if (open && last !== this.evLast) { this.evLast = last; this.findEvents(this.evView.q()); } }); }); // new events: the whole log again
+    this.timer = setInterval(() => { if (this.visible() && this.emu() && ++this.hsTick % 2 === 0) void this.loadHs(); if (this.visible() && this.emu() && this.dock() === 'console') void this.loadTail(); if (this.visible() && this.emu() && this.dock() === 'log') void this.loadLog(); if (this.visible() && this.emu() && (this.dock() === 'changes' || ++this.chTick % 10 === 1)) void this.loadChanges(); if (this.visible() && this.emu() && this.dock() === 'cap' && this.capCur()?.running) void this.loadCaps(); if (this.visible() && this.emu() && this.dock() !== 'cap' && ++this.capTick % 5 === 1) void this.backend.emuCaptures().then(c => this.caps.set(c ?? []), () => undefined); if (this.visible() && this.emu() && !this.trafTimer && (this.dock() === 'traffic' || this.page() === 'traffic' || !this.traf() || ++this.trafTick % 5 === 0)) void this.loadTraf(); }, 3000);
   }
   @HostListener('document:keydown', ['$event']) onDelKey(e: KeyboardEvent) {
     if (this.visible() && (e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) && !(e.target as HTMLElement)?.closest?.('.xterm')) { e.preventDefault(); this.palOpen.set(!this.palOpen()); return; }
     if (!this.visible() || (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable], .xterm')) return;
     if ((e.key === 'a' || e.key === 'A') && (e.metaKey || e.ctrlKey) && this.devs().length > 1) { e.preventDefault(); this.sel.set(''); this.ms.set(new Set(this.devs().map(d => d.id))); return; }
+    if (this.emu() && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && ['d', 'c', 'v'].includes(e.key.toLowerCase()) && !window.getSelection()?.toString()) {
+      const k = e.key.toLowerCase(), sel = this.selDevIds();
+      if (k === 'd' && sel.length) { e.preventDefault(); void this.dup(sel); return; }
+      if (k === 'c' && sel.length) { e.preventDefault(); this.copyDevs(sel); return; }
+      if (k === 'v' && this.copied.length) { const ids = this.copied.filter(id => this.devs().some(x => x.id === id)); if (ids.length) { e.preventDefault(); void this.dup(ids); } return; }
+    }
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
     const ids = this.msCount() > 1 ? [...this.ms()] : this.sel() ? [this.sel()] : [];
     if (ids.length || this.msCount() > 1) { e.preventDefault(); void this.removeMany(ids); return; }
@@ -2425,7 +2545,26 @@ export class LabWorkspace implements OnDestroy {
     { key: 'order', label: 'Order', get: x => { const r = this.resOf(x.id); return r?.tx ? (r.ooo ?? 0) + (r.dup ?? 0) : null; }, kind: 'num' },
     { key: 'result', label: 'Result', get: x => { const r = this.resOf(x.id); return r?.running ? tr('running') : r?.result === 'pass' ? 'PASS' : r?.result === 'fail' ? 'FAIL' : ''; } },
   ]);
-  protected events = computed(() => [...(this.st()?.events ?? [])].reverse());
+  /** A search goes through the whole kept Events log (the view itself carries only the newest 200). */
+  private evFound = signal<LabEvent[] | null>(null);
+  private evFindT?: ReturnType<typeof setTimeout>;
+  private evFindQ = '';
+  private evLast: string | undefined;
+  protected evShowSel = computed(() => { const v = this.ui.settings()?.labEventsShow ?? ''; return v.startsWith('days:') ? 'days' : v; });
+  protected evDays = computed(() => { const v = this.ui.settings()?.labEventsShow ?? ''; return v.startsWith('days:') ? +v.slice(5) || 0 : 0; });
+  async setEvShow(v: string) {
+    const st = this.ui.settings(); if (!st) return;
+    if (v === 'days') { const n = await this.ui.input(tr('Events of the Last Days'), tr('How many days (today counts as one)'), String(this.evDays() || 7)); const k = Math.round(Number(n)); if (!n || !(k >= 1)) { this.ui.settings.set({ ...st }); return; } v = 'days:' + k; }
+    await this.ui.saveSettings({ ...st, labEventsShow: v });
+    this.findEvents(this.evView.q());
+  }
+  protected events: Signal<LabEvent[]> = computed<LabEvent[]>(() => [...(this.evFound() ?? this.st()?.events ?? [])].reverse());
+  /** The Events tab shows the whole kept log (2,500 lines), searched on the backend; the view itself carries only the newest 200. */
+  private findEvents(q: string) {
+    clearTimeout(this.evFindT);
+    if (!this.emu()) { this.evFound.set(null); return; }
+    this.evFindT = setTimeout(async () => { this.evFindQ = q; try { const r = await this.backend.emuEventsFind(q); if (this.evFindQ === q) this.evFound.set(r ?? []); } catch { this.evFound.set(null); } }, q ? 300 : 0);
+  }
   /** The emulator's log, line by line (time, level, host, switch, message; continued lines joined). */
   protected logRows = computed(() => {
     const out: { time: string; at: string; level: string; lvl: string; host: string; sw: string; text: string }[] = [];
@@ -2660,7 +2799,7 @@ export class LabWorkspace implements OnDestroy {
       if (!this.devs().length) {
         // a new lab: straight away on the only host (or the lab's), else the New Lab panel with this device
         const good = (e?.hosts ?? []).filter(h => !(h.info.problems ?? []).length && (p.board || h.session !== LOCAL_HOST));
-        const host = local || (good.find(h => h.session === e?.host)?.session ?? (good.length === 1 ? good[0].session : ''));
+        const host = local || (good.find(h => h.session === this.tgt())?.session ?? good.find(h => h.session === e?.host)?.session ?? (good.length === 1 ? good[0].session : ''));
         if (!host) { this.preset.set(p.key); this.page.set('new'); return; }
         const s0 = await this.backend.emuSuggest(p.dt?.model || p.dt?.kind || '').catch(() => null);
         const n0 = (p.dt?.model || p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-{n}';
@@ -2676,7 +2815,7 @@ export class LabWorkspace implements OnDestroy {
       if (!e?.host) { this.preset.set(p.key); this.page.set('new'); return; }
       const s = await this.backend.emuSuggest(p.dt?.model || p.dt?.kind || '').catch(() => null);
       const names = (p.dt?.model || p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-{n}';
-      ok = await this.lab.addEmu({ host: local || e.host, groups: [{ image: p.dt!.images[0], model: p.dt!.model, module: p.tpl?.module ?? '', template: p.tpl?.id, diskGb: p.tpl?.diskGb, count: 1, names, serialStart: s?.serial ?? '', macStart: s?.mac ?? '', cpus: p.dt!.cpus, ram: p.dt!.ram }], cabling: 'none', mgmt: '', mgmtNet: '', start: false });
+      ok = await this.lab.addEmu({ host: local || this.tgt() || e.host, groups: [{ image: p.dt!.images[0], model: p.dt!.model, module: p.tpl?.module ?? '', template: p.tpl?.id, diskGb: p.tpl?.diskGb, count: 1, names, serialStart: s?.serial ?? '', macStart: s?.mac ?? '', cpus: p.dt!.cpus, ram: p.dt!.ram }], cabling: 'none', mgmt: '', mgmtNet: '', start: false });
     } else {
       if (!this.lab.sim()?.pack) { this.dialog('list'); return; }
       ok = await this.lab.add({ groups: [{ os: p.os, model: p.name, count: 1, names: '' }], mgmtNet: '', cabling: 'none', password: '', start: false });
@@ -2836,6 +2975,7 @@ export class LabWorkspace implements OnDestroy {
     const grp = inGrp ? this.devs().filter(x => this.ms().has(x.id) && x.id !== d.id).map(x => ({ id: x.id, ...this.pos(x) })) : [];
     const x = this.msX(), ext = inGrp ? { tp: this.tps().filter(t => x.tp.has(t.t.id)).map(t => ({ t: t.t, x: t.x, y: t.y })), cloud: this.clouds().filter(c => x.cloud.has(c.host)).map(c => ({ h: c.host, x: c.x, y: c.y })), hub: this.hubs().filter(h => x.hub.has(h.h.id)).map(h => ({ h: h.h, x: h.x, y: h.y })) } : null;
     this.dragging = { id: d.id, dx: p.x - q.x, dy: p.y - q.y, moved: false, q0: { x: q.x, y: q.y }, grp, ext };
+    try { (ev.currentTarget as HTMLElement)?.setPointerCapture?.(ev.pointerId); } catch { /* not capturable */ } // the drag goes on over the toolbar and the panels, up to the edges
   }
   move(ev: PointerEvent, cv: HTMLElement) {
     const p = this.toCanvas(ev, cv);
@@ -2929,6 +3069,113 @@ export class LabWorkspace implements OnDestroy {
     const msg = (this.emu() ? tr('Remove {0} emulated switches? They stop, their disks on the host and their sessions are deleted.', ds.length) : tr('Remove {0} simulated switches and their sessions? Their configuration is lost.', ds.length)) + '\n\n' + names;
     if (await this.ui.confirm(ds.length === 1 ? tr('Remove {0}?', ds[0].hostname) : tr('Remove {0} switches?', ds.length), msg, tr('Remove'), true) && await this.lab.remove(ds.map(d => d.id), true)) { this.ms.set(new Set()); if (ids.includes(this.sel())) this.sel.set(''); }
   }
+  // ---- Hosts: how busy each is, and where new devices go (★) ----
+  protected hstats = signal<EmuHostStat[]>([]);
+  private hsBusy = false; private hsTick = 0;
+  protected hsOpen = signal(false);
+  protected hsQ = signal('');
+  protected hsSort = signal<{ k: string; desc: boolean }>({ k: 'busy', desc: true });
+  protected hostRm = signal(false);
+  protected readonly HSK = ['cpu', 'mem', 'disk', 'net'] as const;
+  protected readonly HSCOLS = [{ k: 'name', t: 'Host' }, { k: 'switches', t: 'Switches' }, { k: 'cpu', t: 'CPU' }, { k: 'mem', t: 'RAM' }, { k: 'disk', t: 'Disk' }, { k: 'net', t: 'Network' }];
+  private tgtPick = signal('');
+  private tgtKey() { return 'tw.lab.target.' + (this.st()?.topology ?? ''); }
+  /** The host new devices go to: the one chosen for this topology, else the lab's own (it has switches), else the one with most room. */
+  protected tgt = computed(() => {
+    const p = this.tgtPick(), hs = this.hstats();
+    if (p && hs.some(h => h.host === p && !h.err)) return p;
+    const e = this.st();
+    if (e?.host && this.devs().length && hs.some(h => h.host === e.host)) return e.host;
+    return this.bestHost() || e?.host || '';
+  });
+  protected tgtStat = computed(() => this.hstats().find(h => h.host === this.tgt()) ?? null);
+  protected tgtName() { return this.tgtStat()?.name || this.hname(this.tgt()); }
+  setTarget(h: string) { this.tgtPick.set(h); try { localStorage.setItem(this.tgtKey(), h); } catch { /* not kept */ } }
+  met(h: EmuHostStat, k: string) { return (h as unknown as Record<string, number>)[k] ?? -1; }
+  busy(h: EmuHostStat) { return Math.max(h.cpu, h.mem, h.net); }
+  private bestHost() { const ok = this.hstats().filter(h => !h.err && h.cpu >= 0); return ok.length ? ok.reduce((a, b) => (this.busy(b) < this.busy(a) ? b : a)).host : ''; }
+  protected hot = computed(() => this.hstats().filter(h => !h.err && Math.max(h.cpu, h.mem, h.disk, h.net) > 90).length);
+  protected hsTotal = computed(() => this.hstats().reduce((a, h) => a + h.switches, 0));
+  lvl(v: number) { return v < 0 ? 'lv-u' : v < 70 ? 'lv-g' : v < 90 ? 'lv-y' : 'lv-r'; }
+  bar(v: number) { return v < 0 ? 0 : Math.min(100, Math.max(v, 3)); }
+  pctTxt(v: number) { return v < 0 ? '-' : Math.round(v) + '%'; }
+  private bits(b: number) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' Gb/s' : b >= 1e6 ? Math.round(b / 1e6) + ' Mb/s' : b >= 1e3 ? Math.round(b / 1e3) + ' kb/s' : Math.round(b) + ' b/s'; }
+  netTxt(h: EmuHostStat) { const sp = h.speed ? (h.speed >= 1000 ? h.speed / 1000 + 'G' : h.speed + 'M') : ''; return this.bits(Math.max(h.rx, h.tx)) + (sp ? ' ' + tr('of {0}', sp) : ''); }
+  hsTip(h: EmuHostStat, k: string) {
+    const gbv = (mb: number) => (mb / 1024).toFixed(mb >= 10240 ? 0 : 1) + ' GB';
+    switch (k) {
+      case 'cpu': return tr('CPU {0} of {1} cores', this.pctTxt(h.cpu), h.cores || '?');
+      case 'mem': return tr('Memory {0} - {1} of {2} used', this.pctTxt(h.mem), gbv(h.memUsed), gbv(h.memTotal));
+      case 'disk': return tr('Disk of the lab folder {0} - {1} of {2} used', this.pctTxt(h.disk), gbv(h.diskUsed), gbv(h.diskTotal));
+      default: return tr('{0}: in {1}, out {2}', h.if || tr('network'), this.bits(h.rx), this.bits(h.tx)) + (h.speed ? ' · ' + tr('{0} Mb/s port', h.speed) : ' · ' + tr('speed not known'));
+    }
+  }
+  sortHs(k: string) { const c = this.hsSort(); this.hsSort.set({ k, desc: c.k === k ? !c.desc : k !== 'name' }); }
+  protected hsRows = computed(() => {
+    const q = this.hsQ().trim().toLowerCase(), { k, desc } = this.hsSort();
+    const v = (h: EmuHostStat): number | string => k === 'name' ? h.name.toLowerCase() : k === 'busy' ? (h.err ? -2 : Math.max(h.cpu, h.mem, h.disk, h.net)) : h.err ? -2 : this.met(h, k);
+    return this.hstats().filter(h => !q || (h.name + ' ' + h.addr + ' ' + h.host).toLowerCase().includes(q))
+      .sort((a, b) => { const x = v(a), y = v(b); const c = x < y ? -1 : x > y ? 1 : 0; return desc ? -c : c; });
+  });
+  /** The side panel: the six busiest, the ★ host always among them. */
+  protected hsSide = computed(() => {
+    const all = [...this.hstats()].sort((a, b) => (b.err ? -2 : Math.max(b.cpu, b.mem, b.disk, b.net)) - (a.err ? -2 : Math.max(a.cpu, a.mem, a.disk, a.net)));
+    const top = all.slice(0, 6), t = all.find(h => h.host === this.tgt());
+    if (t && !top.includes(t)) top[top.length - 1] = t;
+    return top;
+  });
+  async loadHs() { if (this.hsBusy) return; this.hsBusy = true; try { this.hstats.set((await this.backend.emuHostStats()) ?? []); } catch { /* an older backend */ } finally { this.hsBusy = false; } }
+  openHost(h: string) { this.hsOpen.set(false); this.hostPick.set(h); this.hostRm.set(false); this.page.set('hosts'); }
+  removeHost(h: string) { this.hsOpen.set(false); this.hostPick.set(h); this.hostRm.set(true); this.page.set('hosts'); }
+  // ---- Duplicate (right-click, Ctrl+D, Ctrl+C / Ctrl+V) ----
+  protected dupDlg = signal<{ ids: string[]; count: number; cables: boolean; start: boolean; mode: string } | null>(null);
+  /** The software of the switches to copy: their image's version, what they run now, and whether an image of that version is there. */
+  dupVer(ids: string[]) {
+    const ds = this.devs().filter(d => ids.includes(d.id)), ims = this.st()?.images ?? [];
+    const imOf = (d: LabDevice) => ims.find(i => i.id === d.image);
+    const same = (a = '', b = '') => !a || !b || a.startsWith(b) || b.startsWith(a);
+    const one = ds.length === 1 ? ds[0] : null;
+    const name = (d: LabDevice | null, v: string) => (one ? (imOf(one)?.deviceType || one.os || '') + ' ' : '') + (v || '?');
+    const differs = ds.some(d => d.version && !same(d.version, imOf(d)?.version));
+    const hasImage = ds.every(d => !d.version || same(d.version, imOf(d)?.version) || ims.some(i => i.deviceType === imOf(d)?.deviceType && i.version && same(d.version, i.version)));
+    return { image: one ? name(one, imOf(one)?.version ?? '') : tr('their images'), runs: one ? name(one, one.version || imOf(one)?.version || '') : tr('the software each runs'), differs, hasImage };
+  }
+  private copied: string[] = [];
+  /** What Duplicate copies: the selection when the switch is in it, else the switch. */
+  dupIds(d: LabDevice) { return this.msCount() > 1 && this.ms().has(d.id) ? [...this.ms()].filter(id => this.devs().some(x => x.id === id)) : [d.id]; }
+  dupAsk(ids: string[]) {
+    let mode = this.ui.settings()?.labDupMode ?? '';
+    if (mode === '' && !this.dupVer(ids).differs) mode = 'image'; // the same software: the image is it
+    this.dupDlg.set({ ids, count: 2, cables: false, start: false, mode: mode === '' && !this.dupVer(ids).differs ? 'image' : mode });
+  }
+  /** The names the copies get, as the backend gives them: the highest number in use + 1. */
+  dupNames(dd: { ids: string[]; count: number }) {
+    const used = new Set(this.devs().map(d => d.hostname)), out: string[] = [];
+    for (let r = 0; r < Math.min(dd.count || 0, 500); r++) for (const id of dd.ids) { const n = nextDevName(this.nameOf(id), used); used.add(n); out.push(n); }
+    return out.length > 3 ? out[0] + ' … ' + out[out.length - 1] + ' (' + out.length + ')' : out.join(', ');
+  }
+  async dupGo() {
+    const dd = this.dupDlg(); if (!dd || !(dd.count >= 1 && dd.count <= 500)) return;
+    this.dupDlg.set(null);
+    const st = this.ui.settings(), keep = dd.mode === 'image' && !this.dupVer(dd.ids).differs ? (st?.labDupMode ?? '') : dd.mode; // kept for next time
+    if (st && (st.labDupMode ?? '') !== keep) void this.ui.saveSettings({ ...st, labDupMode: keep });
+    await this.dup(dd.ids, dd.count, dd.cables, dd.start, dd.mode);
+  }
+  /** Plain Duplicate (and Ctrl+D, Ctrl+V): a fresh switch with the software the original runs now. */
+  async dup(ids: string[], count = 1, cables = false, start = false, mode = '') {
+    if (!this.emu() || !ids.length) return;
+    const before = new Set(this.devs().map(d => d.id));
+    if (!(await this.lab.duplicate(ids, count, cables, start, mode))) return;
+    const fresh = this.devs().filter(d => !before.has(d.id));
+    if (!fresh.length) return;
+    this.clearMs(); if (fresh.length === 1) this.sel.set(fresh[0].id); else { this.sel.set(''); this.ms.set(new Set(fresh.map(d => d.id))); }
+    const what = fresh.length === 1 ? tr('Added {0} (like {1})', fresh[0].hostname, this.nameOf(ids[0])) : tr('Added {0} switches', fresh.length);
+    this.ui.toast(what + (start ? '' : ' · ' + tr('not started')), 'success', 6000, start ? undefined : [{ label: '▶ ' + tr('Start'), run: () => void this.lab.start(fresh.map(d => d.id)) }]);
+    await this.ui.refreshTree();
+  }
+  copyDevs(ids: string[]) { this.copied = ids; this.ui.toast(ids.length === 1 ? tr('{0} copied - Ctrl+V adds a copy', this.nameOf(ids[0])) : tr('{0} switches copied - Ctrl+V adds copies', ids.length), 'info'); }
+  /** The selected switches (for Ctrl+D and Ctrl+C). */
+  private selDevIds() { return this.msCount() > 1 ? [...this.ms()].filter(id => this.devs().some(x => x.id === id)) : this.sel() && this.devs().some(x => x.id === this.sel()) ? [this.sel()] : []; }
   open(d: LabDevice) { if (this.linkMode()) return; if (this.emu() && d.computer) this.pcWin.set(d.id); else if (this.emu()) this.console(d); else this.ssh(d); }
   nodeMenu(d: LabDevice, ev: MouseEvent) { ev.preventDefault(); ev.stopPropagation(); this.select(d); this.menu.set({ ...this.menuAt(ev), dev: d }); }
   linkMenu(k: LabLink, ev: MouseEvent) { ev.preventDefault(); ev.stopPropagation(); this.selLink.set(k.a + '/' + k.aPort); this.menu.set({ ...this.menuAt(ev), link: k }); }

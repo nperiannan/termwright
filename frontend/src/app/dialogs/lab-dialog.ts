@@ -19,7 +19,7 @@ const NW = 150, NH = 46;
   <div class="modal-backdrop" (click)="ui.close()">
     <div class="modal labw" (click)="$event.stopPropagation()">
       <div class="modal-head"><span class="mh-ic"><app-icon name="server" [size]="17" /></span>
-        <span class="mh-t">{{ emu() ? tr('Emulated Lab') : tr('Simulated Lab') }}<span class="mh-s">{{ subtitle() }}</span></span>
+        <span class="mh-t">{{ emu() ? tr('NetBench') : tr('NetBench · Simulated') }}<span class="mh-s">{{ subtitle() }}</span></span>
         <span class="spacer"></span><select class="kindsel" [ngModel]="lab.kind()" (ngModelChange)="setKind($event)" name="kind" [attr.aria-label]="tr('Lab')"><option value="sim">{{ tr('Simulated lab (this computer)') }}</option><option value="emu">{{ tr('Emulated lab (KVM host)') }}</option></select></div>
       @if (consent(); as c) {
         <div class="modal-body consent">

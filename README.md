@@ -48,11 +48,11 @@ Termwright began as a terminal and session manager for network engineers. Today 
 | **Automate** | Logon actions and triggers, Python / VBScript / JavaScript scripts, a command window for many tabs, configuration backups with change detection, checklists, Run and Collect - and a local REST API, a command line and a Python client for the lab. |
 | **Collaborate** | An optional team server of your own: who has which device open, reservations, a shared inventory the server reads from the devices, usage reports, discovery from inside the lab and single sign-on. |
 
-## Network emulation lab
+## NetBench: virtual networks of real switch images
 
 ![The emulated lab: switches from real images on KVM hosts, cabled on the canvas](docs/screenshots/emu-canvas.png)
 
-<p align="center"><i>The emulated lab: switches from real images on KVM hosts, cabled on the canvas; the pages above it - Canvas, Overview, Traffic, Appliances, Hosts - are also under the Lab menu.</i></p>
+<p align="center"><i>NetBench: switches from real images on KVM hosts, cabled on the canvas; the pages above it - Canvas, Overview, Traffic, Appliances, Hosts - are also under the NetBench menu.</i></p>
 
 ![The emulated lab workflow in nine steps: prerequisites, add a host, pick an appliance, get the disk image, build the topology, create traffic streams, analyse and save the report, capture and replay, and line rate with TRex; the AI assistant can do steps 2 to 9](docs/assets/emulation-workflow-dark.png)
 
@@ -61,6 +61,7 @@ Termwright began as a terminal and session manager for network engineers. Today 
 - **Real images on your hardware**: switch, router, firewall and server images run in QEMU/KVM on Linux hosts you add over SSH - qcow2 files, GNS3 appliances, a public catalogue, cloud images, or an image you install from the vendor's ISO with its console in the page.
 - **Several hosts, one topology**: a lab spans KVM hosts (cables between hosts are tunnelled), a running switch moves live to another host, and the CPU tab shares or limits each host's cores.
 - **Built for test cases**: draw the topology or let *New Lab…* build it (leaf-spine, mesh, star, LAGs); every device gets its console, an SSH session and its management address; fast start resumes switches in seconds; checkpoints, a change history with Revert, and an Events log of everything Termwright did.
+- **Duplicate to scale**: right-click → Duplicate (Ctrl+D, or Ctrl+C / Ctrl+V) adds a copy with the next name, serial number and MAC - one, ten or a whole selected pod with its cables
 - **Everything around the switches**: Linux PCs (with a desktop and browser when needed), L2 switches and hubs, HTTP / FTP / TFTP / DHCP servers, a RADIUS server for 802.1X, name servers, a route generator (OSPF, BGP), the host's network as a cloud, and **ESP32 microcontrollers** (S3, C3, C6, H2) with their MicroPython console.
 - **Traffic generator**: test ports on switch ports send and count UDP, TCP, ICMP, ARP, raw or replayed pcap streams with VLAN, priority and DSCP, at rates in pps, Mbit/s or % of line, with latency, jitter, loss and per-flow statistics; **RFC 2544** throughput, latency, frame loss and back-to-back, **RFC 2889** address learning, convergence and iperf3 tests; 802.1X and DHCP clients, multicast, LACP, LLDP and spanning tree on test ports; packet capture with a built-in decoder; **real TCP sessions** (connected, refused, timed out, setup time) for ACLs, firewalls and NAT. It is Termwright's own - nothing to install on the hosts: the built-in engine sends about 100,000 frames a second per host, the **fast engine** (a compiled helper Termwright copies there) about 420,000 of 64 bytes or 2.5 Gbit/s of 1518 bytes on two vCPUs. **Real switches** are tested the same way: a KVM host's spare network card cabled to one is a test port, and for line rate, the ports of a **TRex** server you run are test ports too (see [PERFORMANCE.md](docs/PERFORMANCE.md) for the measured numbers).
 - **Simulated lab**: lightweight simulated switches on this computer - no VMs - for training, trying scripts and the AI agent.
@@ -161,6 +162,7 @@ Existing sessions can be imported from SecureCRT, PuTTY, KiTTY, SuperPuTTY, Moba
 
 ## Recent releases
 
+- **0.46** - the Lab is now **NetBench**; **Duplicate** switches (Ctrl+D, Ctrl+C / Ctrl+V; the software they run, optionally with their configuration), the **hosts' load** (CPU, memory, disk, network) and where new devices go, faster persona writing, Events by date
 - **0.45** - **friendlier web testing** (a recording bar in the browser, steps in plain words with pictures, Ask AI, record from an address), web tests recorded by an **AI** with Termwright's own Playwright tool, web apps as testbed roles, and an **API client** with Postman's auth, script libraries, **WebSocket** and **gRPC**
 - **0.44.1** - **web app testing** with Playwright (record, step through, self-healing targets, blocks, pictures), a **test framework** set up on screens (testbed ports, tags and links, defaults per folder of tests, what a test needs, skips explained before a run) and a cleaner **test editor**.
 - **0.44** - tests that run **without Termwright**: standalone **Python** and **Go** suites and the **twrun** runner (devices from your sessions, no passwords in the suite); **web steps** with Playwright; **Spirent TestCenter and IxNetwork** traffic runs; **procedures**, CSV/Excel test data, **NETCONF**, breakpoints and step-through, checks over time, a table maker; reruns of flaky tests, timeouts, **Teams / e-mail** notifications, **PDF reports** and **trends**; a **testbed calendar** and device picker.

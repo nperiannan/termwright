@@ -177,16 +177,45 @@ func ParsePorts(s string) ([]PortMap, error) {
 // mounts from its own start scripts). An empty folder on a root filesystem is
 // taken for a mount point, not the place to write.
 func (l *Lab) WriteFileScript(v VM, file, content string, has ...string) string {
+	return l.WriteFileScriptAt(v, file, content, "", has...)
+}
+
+// WriteFileScriptAt is WriteFileScript with where the image keeps the file, as an earlier write found it
+// ("<filesystem> <folder> <how>"): written straight there in one start of libguestfs (a third of the time),
+// else found again as WriteFileScript does.
+func (l *Lab) WriteFileScriptAt(v VM, file, content, known string, has ...string) string {
 	disk := l.VMDir() + "/" + v.ID + ".qcow2"
 	dir, base := path.Dir(file), path.Base(file)
 	label := path.Base(dir)
 	tmp := l.VMDir() + "/" + v.ID + ".persona"
 	return fmt.Sprintf(`command -v guestfish >/dev/null 2>&1 || { echo "fail libguestfs-tools (guestfish) is not installed on the host: use Set Up QEMU/KVM"; exit 0; }
 export LIBGUESTFS_BACKEND=direct
+for k in /boot/vmlinuz-*; do [ -e "$k" ] && [ ! -r "$k" ] && { sudo -n chmod 0644 /boot/vmlinuz-* 2>/dev/null; break; }; done # a kernel update: readable again where sudo allows it
+kv=$(uname -r); kst="not needed"; kro=""; for k in /boot/vmlinuz-*; do [ -e "$k" ] && [ ! -r "$k" ] && kro=1; done
+# libguestfs takes the newest kernel in /boot: one installed by an update, not booted yet and root only, stops it - so the running one is named
+if [ -n "$kro" ] && [ -r "/boot/vmlinuz-$kv" ] && [ -d "/lib/modules/$kv" ]; then export SUPERMIN_KERNEL="/boot/vmlinuz-$kv" SUPERMIN_MODULES="/lib/modules/$kv" SUPERMIN_KERNEL_VERSION="$kv"; kst="used the running kernel /boot/vmlinuz-$kv"; fi
+if [ -n "$kro" ] && [ ! -r "/boot/vmlinuz-$kv" ]; then # the running one is root only too: the same kernel from the distribution's package, in the lab folder (no root needed)
+ kd="$HOME/%[8]s/kernel"; kf="$kd/vmlinuz-$kv"; mkdir -p "$kd"
+ if [ ! -s "$kf" ]; then
+  if command -v apt-get >/dev/null 2>&1 && command -v dpkg-deb >/dev/null 2>&1; then
+   kst=$( exec 9>"$kd/.lock"; flock -w 300 9 2>/dev/null; [ -s "$kf" ] && { echo ok; exit 0; }
+    kt=$(mktemp -d) || exit 0; cd "$kt" || exit 0
+    o=$(apt-get download "linux-image-unsigned-$kv" 2>&1) || o=$(apt-get download "linux-image-$kv" 2>&1) || { echo "the package linux-image-unsigned-$kv could not be downloaded ($(echo $o | tr '\n' ' ' | cut -c1-150)) - sudo apt update on the host may help"; rm -rf "$kt"; exit 0; }
+    for p in ./*.deb; do dpkg-deb -x "$p" x; done
+    if cp "x/boot/vmlinuz-$kv" "$kf.part" 2>/dev/null && chmod 0644 "$kf.part" && mv -f "$kf.part" "$kf"; then echo ok; else echo "the package has no boot/vmlinuz-$kv"; fi
+    cd / && rm -rf "$kt" )
+  else kst="no apt-get on the host to fetch it"; fi
+ fi
+ if [ -s "$kf" ]; then export SUPERMIN_KERNEL="$kf" SUPERMIN_MODULES="/lib/modules/$kv" SUPERMIN_KERNEL_VERSION="$kv"; kst="used its own copy $kf"; fi
+fi
 d=%[1]s; t=%[2]s; dir=%[3]s
-hint() { case "$1" in *vmlinuz*|*"Permission denied"*|*supermin*) echo "fail libguestfs cannot start (it needs to read the host's kernel): run Set Up QEMU/KVM, which makes /boot/vmlinuz readable";; *) echo "fail $2$(echo $1 | tr '\n' ' ' | cut -c1-300)";; esac; rm -f "$t" "$t.gf"; exit 0; }
+hint() { case "$1" in *vmlinuz*|*"Permission denied"*|*supermin*) echo "fail libguestfs cannot start: it needs to read the host's kernel, and $(for k in /boot/vmlinuz-*; do [ -r "$k" ] || printf '%%s ' "$k"; done)can be read by root only (a kernel update puts it there). Termwright's own copy of the kernel: $kst. libguestfs said: $(echo $1 | tr '\n' ' ' | cut -c1-240) - Set Up QEMU/KVM on the host (Hosts) makes the kernel readable for good, then Configure → Persona → Apply";; *) echo "fail $2$(echo $1 | tr '\n' ' ' | cut -c1-300)";; esac; rm -f "$t" "$t.gf"; exit 0; }
 cat > "$t" <<'TW_PERSONA_END'
 %[4]sTW_PERSONA_END
+known=%[9]s
+if [ -n "$known" ]; then set -- $known; kfs=$1; kat=$2; shift 2; kp="$kat/%[6]s"; [ "$kat" = / ] && kp="/%[6]s"
+ out=$(guestfish -a "$d" -m "$kfs" upload "$t" "$kp" : cat "$kp" 2>&1) && [ "$out" = "$(cat "$t")" ] && { echo "ok $kfs $kp ($*, as for the other switches of this image)"; rm -f "$t" "$t.gf"; exit 0; }
+fi
 fsl=$(guestfish --ro -a "$d" run : list-filesystems 2>&1) || hint "$fsl" "libguestfs: "
 { echo run
   echo "$fsl" | while IFS= read -r line; do f=${line%%%%:*}; ty=${line#*: }
@@ -224,7 +253,7 @@ p="$at/%[6]s"; [ "$at" = / ] && p="/%[6]s"
 out=$(guestfish -a "$d" -m "$fs" upload "$t" "$p" : cat "$p" 2>&1) || hint "$out" ""
 if [ "$out" = "$(cat "$t")" ]; then echo "ok $fs $p ($how)"; else echo "fail the file read back from $fs $p differs: $(echo $out | cut -c1-200)"; fi
 rm -f "$t" "$t.gf"
-`, Q(disk), Q(tmp), Q(dir), ensureNL(content), Q(label), base, Q(strings.Join(has, " ")))
+`, Q(disk), Q(tmp), Q(dir), ensureNL(content), Q(label), base, Q(strings.Join(has, " ")), l.Dir, Q(known))
 }
 
 // ShutdownScript asks VMs to power off (ACPI) and waits up to secs seconds,

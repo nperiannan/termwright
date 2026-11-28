@@ -249,6 +249,7 @@ type VM struct {
 	Routing     *Routing       `json:"routing,omitempty"`     // a Linux computer as a route generator (OSPF or BGP with FRR)
 	Desktop     bool           `json:"desktop,omitempty"`     // a Linux computer with a desktop and a web browser on its screen (a USB tablet for the mouse)
 	Server      *Server        `json:"server,omitempty"`      // a Linux computer as a server: HTTP, FTP, TFTP and DHCP for the lab (server.go)
+	Wipe        bool           `json:"wipe,omitempty"`        // a copy of another switch's disk: on its first boot its configuration is set back to factory default (its software stays)
 	X           int            `json:"x"`
 	Y           int            `json:"y"`
 }
@@ -1352,10 +1353,19 @@ type WireOpts struct {
 	Spines  map[string]bool // VM ids
 	Per     int
 	LagMode string // lacp, static ("" = cables only)
+	Own     bool   // cable the new VMs only among themselves (never to the lab's other VMs)
 }
 
 // WireWith cables new VMs (see WireOpts). Leaf-spine without spines is Wire's (the lab's first two are the cores).
 func (l *Lab) WireWith(add []VM, o WireOpts, imgs map[string]*Image) {
+	if o.Own && len(l.VMs) > len(add) { // a lab of only the new ones: the shape cannot reach the others
+		t := *l
+		t.VMs, t.Cables, t.Lags = add, slices.Clone(l.Cables), slices.Clone(l.Lags)
+		o.Own = false
+		t.WireWith(add, o, imgs)
+		l.Cables, l.Lags = t.Cables, t.Lags
+		return
+	}
 	kind := o.Kind
 	if kind == "line" {
 		kind = "chain"

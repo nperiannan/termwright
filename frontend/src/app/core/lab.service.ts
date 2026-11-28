@@ -19,6 +19,8 @@ export class LabService {
   readonly goto = signal<{ kind: 'sim' | 'emu'; page: 'overview' | 'traffic' | 'appliances' | 'hosts' } | null>(null);
   readonly state = computed(() => (this.kind() === 'emu' ? this.emu() : this.sim()));
   readonly busy = signal(false);
+  /** The KVM host new devices go to (★ in the lab), set by the lab view. */
+  readonly target = signal('');
   /** The Lab window opens on this tab (and switch), from the workspace. */
   readonly dialogTab = signal<{ tab: string; focus: string; action?: 'pack' } | null>(null);
   /** The Lab window is open (refresh more often). */
@@ -137,6 +139,10 @@ export class LabService {
   setDNS(servers: string[]) { return this.run(() => this.backend.emuSetDNS(servers), 'Name servers set - devices get them when they start'); }
   setMgmt(mgmt: string, mgmtNet = '') { return this.run(() => this.backend.emuSetMgmt(mgmt, mgmtNet), 'Management changed - it applies when the switches start'); }
   reset(ids: string[]) { return this.run(() => this.backend.emuReset(ids), 'Back to day 0: the switches boot as new'); }
+  /** Asks running switches which model they are, and keeps it (clears a persona error that was wrong). */
+  checkPersona(ids: string[]) { return this.run(() => this.backend.emuCheckPersonaNow(ids), ids.length === 1 ? 'Persona checked - see the Events' : 'Personas checked - see the Events'); }
+  /** Copies emulated switches (the next names, serials and MACs); true when done. */
+  duplicate(ids: string[], count = 1, cables = false, start = false, mode = '') { return this.run(() => this.backend.emuDuplicate({ ids, count, cables, start, mode })); }
   async remove(ids: string[], sessions: boolean) {
     const ok = await this.run(() => (this.e ? this.backend.emuRemove(ids, sessions) : this.backend.labRemove(ids, sessions)));
     if (ok) await this.ui.refreshTree();
