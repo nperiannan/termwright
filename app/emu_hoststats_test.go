@@ -2,10 +2,14 @@ package app
 
 import (
 	"os/exec"
+	"runtime"
 	"testing"
 )
 
 func TestEmuHostStatScript(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the script reads /proc: it runs on the Linux KVM hosts")
+	}
 	out, err := exec.Command("bash", "-c", emuStatScript("no-such-dir", "")).CombinedOutput()
 	if err != nil {
 		t.Skip("no bash / proc here:", err)
