@@ -4,6 +4,9 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- **API Client: hover a {{variable}} to see and change it**, as in Postman: its value (a secret one stays hidden - type to replace it), where it comes from (Environment, Collection, Globals, API session) and Save, in the URL and the authorization fields.
+- **API Client: deleting an environment no longer seems to do nothing.** It leaves the list at once; its secret values are removed from the credential store in the background (macOS can stop to ask for permission after a new build).
+
 - **API Client: edit an environment's variables in full.** Each variable has ✎ Edit: its whole value and description open below it, and a secret one says a value is saved (never shown) - type a new one to replace it, or leave it empty to keep it.
 
 - **Network Map: a switch is no longer drawn twice** ([#6](https://github.com/nperiannan/termwright/issues/6)). When a mapped switch's own name or MAC was not read as its neighbours know it (its session named differently from its system name, or its MAC not read), its neighbours' view of it became a second, "neighbour" node. The two ends of each cable now find each other by their ports, so it is one switch with all its links.

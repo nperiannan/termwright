@@ -1,13 +1,26 @@
-import { Component, ElementRef, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { VarHover } from '../core/var-hover.service';
 
 /** A one-line box whose {{variables}} are coloured: green when they have a value, red when not. */
 @Component({
   selector: 'app-var-input',
+  imports: [FormsModule],
   template: `
-    <div class="vi">
+    <div class="vi" (mouseleave)="leave()">
       <div class="hl" #hl aria-hidden="true">@for (p of parts(); track $index) { @if (p.v) { <span [class]="p.ok ? 'ok' : 'no'">{{ p.t }}</span> } @else { <span>{{ p.t }}</span> } }&nbsp;</div>
-      <input #box [value]="value()" (input)="changed($any($event.target).value)" (scroll)="sync()" (keyup)="sync()" (click)="sync()" (keydown.enter)="enter.emit()"
-        [placeholder]="placeholder()" spellcheck="false" autocomplete="off" translate="no" [attr.aria-label]="label() || placeholder()" [title]="tip()" />
+      <input #box [value]="value()" (mousemove)="hover($event)" (input)="changed($any($event.target).value)" (scroll)="sync()" (keyup)="sync()" (click)="sync()" (keydown.enter)="enter.emit()"
+        [placeholder]="placeholder()" spellcheck="false" autocomplete="off" translate="no" [attr.aria-label]="label() || placeholder()" [title]="pop() ? '' : tip()" />
+      @if (pop(); as p) {
+        <div class="vpop" [style.left.px]="p.x" (mouseenter)="stay()" (mouseleave)="leave()" (mousedown)="$event.stopPropagation()">
+          @if (p.dyn) { <div class="vdyn">A dynamic variable: a new value each time the request is sent.</div> }
+          @else {
+            <input class="vval" [type]="p.secret ? 'password' : 'text'" [(ngModel)]="p.edit" (keydown.enter)="saveVar(p)" (keydown.escape)="pop.set(null)" [placeholder]="p.secret ? 'secret value saved - type to replace it' : p.has ? '' : 'no value yet - type one'" spellcheck="false" autocomplete="off" />
+            <div class="vrow"><span class="vsc" [class]="'vsc s-' + p.src">{{ p.src[0].toUpperCase() }}</span><span class="vsn">{{ p.has ? p.srcName : 'not set - will go to ' + vh.target() }}</span><span class="sp"></span>
+              @if (p.edit !== p.orig) { <a (click)="saveVar(p)">Save</a> } @else { <span class="vk">{{ '{{' + p.name + '}}' }}</span> }</div>
+          }
+        </div>
+      }
     </div>`,
   styles: [`
     :host { display: block; min-width: 0; }
@@ -19,6 +32,12 @@ import { Component, ElementRef, input, output, viewChild } from '@angular/core';
     input::placeholder { color: var(--faint); }
     input::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
     .ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); border-radius: 3px; }
+    .vpop { position: absolute; top: calc(100% + 4px); z-index: 30; width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.35); padding: 8px; font-size: 12px; }
+    .vval { width: 100%; box-sizing: border-box; height: auto; padding: 6px 8px; color: var(--text); caret-color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; font: 12px var(--mono); }
+    .vrow { display: flex; align-items: center; gap: 6px; margin-top: 7px; color: var(--muted); } .vrow .sp { flex: 1; } .vrow a { color: var(--accent); cursor: pointer; font-weight: 600; }
+    .vsc { width: 16px; height: 16px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; background: #6e7681; }
+    .s-environment { background: #2f81f7; } .s-collection { background: #bf8700; } .s-globals { background: #8957e5; } .s-session { background: #1a7f37; } .s-local { background: #cf222e; }
+    .vk { font: 11px var(--mono); } .vdyn { color: var(--muted); }
     .no { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); border-radius: 3px; }
   `],
 })
@@ -42,6 +61,31 @@ export class VarInput {
     }
     if (i < s.length) out.push({ t: s.slice(i), v: false, ok: false });
     return out;
+  }
+  protected vh = inject(VarHover);
+  protected pop = signal<{ name: string; x: number; edit: string; orig: string; has: boolean; secret: boolean; src: string; srcName: string; dyn: boolean } | null>(null);
+  private popT?: ReturnType<typeof setTimeout>;
+  /** The pointer over a {{variable}}: its box with the value to see and change (as Postman's). */
+  hover(ev: MouseEvent) {
+    const h = this.hl()?.nativeElement, vi = h?.parentElement; if (!h || !vi) return;
+    const spans = Array.from(h.querySelectorAll('span.ok, span.no')) as HTMLElement[];
+    const at = spans.find(sp => { const r = sp.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top - 2 && ev.clientY <= r.bottom + 2; });
+    if (!at) return;
+    const name = (at.textContent ?? '').replace(/^\{\{\s*|\s*\}\}$/g, '');
+    if (this.pop()?.name === name) { this.stay(); return; }
+    const v = this.vh.vars().find(x => x.name === name), x = Math.max(0, Math.min(at.getBoundingClientRect().left - vi.getBoundingClientRect().left, vi.clientWidth - 340));
+    const src = v?.source || (name.startsWith('$') ? 'dynamic' : 'none');
+    const srcName = ({ environment: 'Environment', collection: 'Collection', globals: 'Globals', session: 'API session', local: 'Set by a script in this tab' } as Record<string, string>)[src] ?? src;
+    this.stay();
+    this.pop.set({ name, x, edit: v?.secret ? '' : v?.value ?? '', orig: v?.secret ? '' : v?.value ?? '', has: !!v && (v.value !== '' || !!v.secret), secret: !!v?.secret, src, srcName, dyn: name.startsWith('$') });
+  }
+  stay() { clearTimeout(this.popT); }
+  leave() { clearTimeout(this.popT); this.popT = setTimeout(() => { if (!this.saving) this.pop.set(null); }, 350); }
+  private saving = false;
+  async saveVar(p: { name: string; edit: string }) {
+    if (!this.vh.setter) return;
+    this.saving = true;
+    try { await this.vh.setter(p.name, p.edit); this.pop.set(null); } finally { this.saving = false; }
   }
   tip() { const bad = this.parts().filter(p => p.v && !p.ok).map(p => p.t); return bad.length ? 'No value for ' + bad.join(', ') : ''; }
   changed(v: string) { this.valueChange.emit(v); queueMicrotask(() => this.sync()); }

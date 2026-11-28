@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { VarHover } from '../core/var-hover.service';
 import { FormsModule } from '@angular/forms';
 import { Backend, errText } from '../core/backend';
 import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
@@ -1054,7 +1055,10 @@ export class ApiClient implements OnInit, OnDestroy {
   private offRun: (() => void) | null = null;
   private offMon: (() => void) | null = null;
 
+  private vh = inject(VarHover);
   constructor() {
+    // the {{variable}} hover boxes of the variable fields read and set these
+    effect(() => { const l = this.varList(), env = this.envName(); untracked(() => { this.vh.vars.set(l); this.vh.target.set(env ? 'environment ' + env : 'globals'); this.vh.setter = (n, v) => this.setVarValue(n, v); }); });
     effect(() => { if (this.ui.apiImportAsked() && this.visible()) { this.importOpen.set(true); this.ui.apiImportAsked.set(0); } });
   }
 
@@ -1344,6 +1348,28 @@ export class ApiClient implements OnInit, OnDestroy {
     try { this.varList.set(await this.backend.httpVariables(this.sendReq())); } catch { this.varList.set([]); }
   }
   varOf(n: string) { return this.varList().find(v => v.name === n); }
+  /** A value typed in a {{variable}}'s hover box: kept where the variable comes from (an environment, the
+   *  globals, the collection); a variable with no value yet goes to the active environment, else the globals. */
+  async setVarValue(name: string, value: string) {
+    const v = this.varOf(name), src = v?.source ?? '';
+    try {
+      const c = this.colls().find(x => x.id === this.draft().coll);
+      if (src === 'collection' && c) {
+        const vars = [...(c.vars ?? [])], i = vars.findIndex(x => x.key === name);
+        if (i >= 0) vars[i] = { ...vars[i], value }; else vars.push({ key: name, value });
+        await this.store({ ...c, vars });
+      } else {
+        const id = src === 'globals' || !this.envId() ? 'globals' : this.envId();
+        const e = this.envs().find(x => x.id === id) ?? { id, name: 'Globals', vars: [] };
+        const vars = e.vars.map(x => ({ ...x })), i = vars.findIndex(x => x.key === name);
+        if (i >= 0) vars[i].value = value; else vars.push({ key: name, value });
+        await this.backend.httpSaveEnvironment({ ...e, vars });
+        await this.loadEnvs();
+      }
+      await this.refreshVars();
+      this.ui.toast(tr('{0} is set', '{{' + name + '}}'), 'success', 2000);
+    } catch (err) { this.ui.toast(errText(err), 'error'); }
+  }
   /** {{names}} the request uses (URL, params, path variables, headers, body, authorization). */
   usedVars(): string[] {
     const r = this.draft().req, a = (r.auth ? r.authData : this.collAuthData()) ?? {};
@@ -1398,7 +1424,12 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   async deleteEnv(e: HEnv) {
     if (!(await this.ui.confirm(e.id === 'globals' ? tr('Clear Globals') : tr('Delete Environment'), e.id === 'globals' ? tr('Remove every global variable?') : tr('Delete the environment {0} and its secret values?', e.name), e.id === 'globals' ? tr('Clear') : tr('Delete'), true))) return;
-    try { await this.backend.httpDeleteEnvironment(e.id); if (this.envId() === e.id) this.useEnv(''); await this.loadEnvs(); this.envEdit.set(null); } catch (err) { this.ui.toast(errText(err), 'error'); }
+    // gone from the list at once; the backend deletes its file and (in the background) its secret values
+    this.envEdit.set(null);
+    if (e.id !== 'globals') { this.envList.update(l => l.filter(x => x.id !== e.id)); this.envs.update(l => l.filter(x => x.id !== e.id)); }
+    if (this.envId() === e.id) this.useEnv('');
+    try { await this.backend.httpDeleteEnvironment(e.id); this.ui.toast(e.id === 'globals' ? tr('Globals cleared') : tr('Deleted the environment {0}', e.name), 'success'); } catch (err) { this.ui.toast(errText(err), 'error'); }
+    await this.loadEnvs();
   }
   async importEnvFile() { try { const e = await this.backend.httpImportEnvironmentFile(); if (e?.id) this.envImported(e); } catch (err) { this.ui.toast(errText(err), 'error'); } }
   async importEnvText() { try { this.envImported(await this.backend.httpImportEnvironment(this.envImportText, '')); this.envImportText = ''; } catch (err) { this.ui.toast(errText(err), 'error'); } }
