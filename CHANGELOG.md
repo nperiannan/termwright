@@ -12,6 +12,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 - **💾 Save Response ▾** on the response bar (to a file, as an example, copy the body).
 - The request body is coloured as you type (JSON, XML, HTML; `{{variables}}` in green).
 - The AI panel opened from an API Client tab knows the open request, its collection, environment and last answer.
+- **Side panel as folding sections**, as in Postman: Collections, Environments, APIs / Specs, Mock Servers, Monitors and History, each remembering whether it is open, with one filter for all. An environment opens in a tab next to the requests to edit in place (Use, Export, Save; a dot marks changes not saved), replacing the Manage Environments dialog.
+- **APIs / Specs**: an imported OpenAPI or Swagger document is kept as well as its collection - its Operations, an editable Definition, **Update Collection** (adds the operations the collection lacks; requests already there keep their changes), Export and Delete (the collection stays).
 - **Path variables** in the URL (`/auth-token/:generate`) are coloured, with a hover box to type the value (also under Params → Path Variables); `{{variables}}` in Params values are coloured with the same hover box.
 - Right-click in the URL: **Set as Variable…** (the selection becomes `{{name}}`), Cut, Copy, Paste, Encode/Decode URI Component, Select All.
 - **⋯** on hover for requests and folders in Collections (Open in a New Tab, Ask AI, Generate Tests, Copy as cURL, Copy URL, Rename, Duplicate, Delete; Run Folder, New Request Here); clearer expand/collapse arrows.

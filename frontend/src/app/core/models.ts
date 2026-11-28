@@ -594,6 +594,9 @@ export interface HResponse { status: number; statusText: string; proto?: string;
   ms: number; timing: { dns: number; connect: number; tls: number; firstByte: number; total: number }; method: string; url: string; reqHeaders: HKV[]; reqBody?: string;
   cookies?: HCookie[]; tests?: HTestResult[]; logs?: string[]; vars?: Record<string, string>; error?: string; skipped?: boolean; envSet?: Record<string, string>; globalSet?: Record<string, string>; collSet?: Record<string, string>; net?: HNet; }
 export interface HNet { remote?: string; local?: string; reused?: boolean; tls?: string; cipher?: string; certSubject?: string; certIssuer?: string; certExpires?: string; }
+export interface HSpec { id: string; name: string; version?: string; kind: string; format: string; collection?: string; imported: string; updated?: string; operations: number; }
+export interface HSpecOp { method: string; path: string; name: string; folder?: string; }
+export interface HSpecView { spec: HSpec; text: string; ops: HSpecOp[]; err?: string; }
 export interface HLoadStats { done: number; total: number; errors: number; avg: number; min: number; max: number; p50: number; p95: number; p99: number; rps: number; codes: Record<string, number>; series: number[]; running: boolean; stopped?: boolean; firstErr?: string; }
 export interface HSendRequest { session?: string; env?: string; collection?: string; environment?: string; request: HRequest; vars?: Record<string, string>; timeout?: number; noRedirects?: boolean; confirmed?: boolean; }
 export interface HRunStep { iteration: number; id: string; name: string; method: string; url: string; status: number; ms: number; tests?: HTestResult[]; error?: string; pass: boolean; }

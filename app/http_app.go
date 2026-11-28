@@ -431,7 +431,11 @@ func (a *App) HTTPImport(text, name, session string) (apiclient.Collection, erro
 	if session != "" {
 		c.Session = session
 	}
-	return a.httpStore().Save(c)
+	c, err = a.httpStore().Save(c)
+	if err == nil && apiclient.IsSpec(text) {
+		_, _ = a.httpSpecStore().Save("", text, c.ID) // keep the document too (APIs / Specs)
+	}
+	return c, err
 }
 
 // HTTPParseCurl reads one cURL command as a request (nothing is saved).

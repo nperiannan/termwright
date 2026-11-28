@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { VarHover } from '../core/var-hover.service';
 import { ApiContext } from '../core/api-context.service';
@@ -5,7 +6,7 @@ import { AIChat } from '../core/ai-chat.service';
 import type { MenuItem } from '../core/ui.service';
 import { FormsModule } from '@angular/forms';
 import { Backend, errText } from '../core/backend';
-import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HLoadStats, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
+import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HLoadStats, HSpec, HSpecView, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
 import { TabView } from '../core/tabs.service';
 import { Ui } from '../core/ui.service';
 import { tr } from '../core/i18n';
@@ -52,18 +53,17 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
 /** The API client: requests with an API session's base URL, login and variables; collections, history, tests, runner, import, code. */
 @Component({
   selector: 'app-api-client',
-  imports: [FormsModule, SessionSelect, Combo, CodeArea, VarInput, ApiAuth],
+  imports: [FormsModule, NgTemplateOutlet, SessionSelect, Combo, CodeArea, VarInput, ApiAuth],
   template: `
   <div class="ac" [class.withvars]="varsOpen()" [style.--sw.px]="sideW()">
     <div class="side">
       <div class="grip" (mousedown)="gripDown($event)" (dblclick)="setSideW(270)" title="Drag to change the width (double-click: back to the usual)" role="separator" aria-orientation="vertical"></div>
-      <div class="card colls">
-        <div class="ch"><b>Collections</b><span class="sp"></span>
-          <a class="lk" (click)="importOpen.set(true)" title="Postman collection, OpenAPI / Swagger document or cURL">Import</a>
-          <a class="lk" (click)="newCollection()">+ New</a></div>
-        <input class="q" [(ngModel)]="filter" placeholder="Filter requests" spellcheck="false" />
-        <div class="tl">
-          @for (c of colls(); track c.id) {
+      <div class="card nav">
+        <input class="q" [(ngModel)]="filter" placeholder="Filter collections, environments, history" spellcheck="false" aria-label="Filter" />
+        <div class="navl">
+        <div class="sec" (click)="toggleSec('c')"><span class="tw" [class.open]="secOpen('c')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Collections</b><span class="n">{{ colls().length }}</span><span class="sp"></span><a class="lk" (click)="importOpen.set(true); $event.stopPropagation()" title="Postman collection, OpenAPI / Swagger document or cURL">Import</a><a class="lk" (click)="newCollection(); $event.stopPropagation()">+ New</a></div>
+        @if (secOpen('c')) {
+          @for (c of collsShown(); track c.id) {
             <div class="cn" (click)="toggle('c:' + c.id)" (contextmenu)="collMenu($event, c)">
               <span class="tw" [class.open]="isOpen('c:' + c.id)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span>
               @if (renaming() === 'c:' + c.id) { <input class="ren" [(ngModel)]="renameText" (keydown.enter)="renameColl(c)" (blur)="renameColl(c)" (click)="$event.stopPropagation()" /> }
@@ -86,15 +86,38 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
               }
             }
           } @empty { <div class="mut pad">No collections yet. Import a Postman collection or an OpenAPI document, or send a request and Save it.</div> }
-        </div>
-      </div>
-      @if (monitors().length || mocks().length) {
-        <div class="card mons">
-          <div class="ch"><b>Mocks &amp; Monitors</b><span class="sp"></span><a class="lk" (click)="loadExtras()">Refresh</a></div>
-          <div class="tl">
+        }
+        <div class="sec" (click)="toggleSec('e')"><span class="tw" [class.open]="secOpen('e')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Environments</b><span class="n">{{ envList().length }}</span><span class="sp"></span><a class="lk" (click)="importEnvFile(); $event.stopPropagation()" title="A Postman environment (JSON)">Import</a><a class="lk" (click)="newEnvView(); $event.stopPropagation()">+ New</a></div>
+        @if (secOpen('e')) {
+          @for (e of envsShown(); track e.id) {
+            <div class="rn ei2" [class.on]="viewOn() && view()?.kind === 'env' && view()?.id === e.id" (click)="openEnvView(e)" (contextmenu)="envItemMenu($event, e)" translate="no">
+              <svg class="eic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" /></svg>
+              <span class="nm">{{ e.id === 'globals' ? 'Globals' : e.name }}</span>
+              @if (e.id !== 'globals' && e.id === envId()) { <span class="act">active</span> }
+              <a class="more" (click)="envItemMenu($event, e); $event.stopPropagation()" title="More">⋯</a></div>
+          } @empty { <div class="mut pad">No environments yet.</div> }
+        }
+        @if (specs().length) {
+        <div class="sec" (click)="toggleSec('s')"><span class="tw" [class.open]="secOpen('s')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>APIs / Specs</b><span class="n">{{ specs().length }}</span><span class="sp"></span><a class="lk" (click)="importOpen.set(true); $event.stopPropagation()" title="An OpenAPI 3 or Swagger 2 document">Import</a></div>
+        @if (secOpen('s')) {
+          @for (sp of specsShown(); track sp.id) {
+            <div class="rn" [class.on]="viewOn() && view()?.kind === 'spec' && view()?.id === sp.id" (click)="openSpecView(sp.id)" (contextmenu)="specMenu($event, sp)" translate="no" [title]="sp.kind + (sp.version ? ' · version ' + sp.version : '') + ' · ' + sp.operations + ' operations'">
+              <span class="m SPEC">API</span><span class="nm">{{ sp.name }}</span><span class="ct">{{ sp.operations }}</span>
+              <a class="more" (click)="specMenu($event, sp); $event.stopPropagation()" title="More">⋯</a></div>
+          }
+        }
+        }
+        @if (mocks().length) {
+        <div class="sec" (click)="toggleSec('k')"><span class="tw" [class.open]="secOpen('k')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Mock Servers</b><span class="n">{{ mocks().length }}</span><span class="sp"></span></div>
+        @if (secOpen('k')) {
             @for (m of mocks(); track m.collection) {
               <div class="rn" [title]="'Answers with the saved examples of ' + m.name"><span class="m MOCK">MOCK</span><span class="nm">{{ m.name }}<span class="mut"> :{{ m.port }} · {{ m.hits }} answered</span></span><a class="more" (click)="mockMenu($event, m); $event.stopPropagation()">⋯</a></div>
             }
+        }
+        }
+        @if (monitors().length) {
+        <div class="sec" (click)="toggleSec('n')"><span class="tw" [class.open]="secOpen('n')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Monitors</b><span class="n">{{ monitors().length }}</span><span class="sp"></span><a class="lk" (click)="loadExtras(); $event.stopPropagation()">Refresh</a></div>
+        @if (secOpen('n')) {
             @for (m of monitors(); track m.id) {
               <div class="rn" (contextmenu)="monMenu($event, m)" [title]="m.error || (m.lastRun ? 'Last run ' + m.lastRun.slice(11, 16) + ': ' + m.passed + ' passed, ' + m.failed + ' failed' : 'Not run yet')">
                 <span class="mdot" [class.ok]="m.lastRun && !m.failed && !m.error" [class.bad]="m.failed || m.error" [class.off]="!m.enabled"></span>
@@ -102,19 +125,16 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 <span class="hist">@for (h of (m.history ?? []).slice(-12); track $index) { <i [class.bad]="!h"></i> }</span>
                 <a class="more" (click)="monMenu($event, m); $event.stopPropagation()">⋯</a></div>
             }
-          </div>
-        </div>
-      }
-      <div class="card hist" [class.shut]="!histOpen()">
-        <div class="ch tog" (click)="toggleHist()"><span class="tw" [class.open]="histOpen()"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>History</b>@if (!histOpen() && history().length) { <span class="mut">&nbsp;{{ history().length }}</span> }<span class="sp"></span>@if (histOpen() && history().length) { <a class="lk" (click)="clearHistory(); $event.stopPropagation()">Clear</a> }</div>
-        @if (histOpen()) {
-        <div class="tl">
-          @for (h of history().slice(0, 60); track $index) {
+        }
+        }
+        <div class="sec" (click)="toggleSec('h')"><span class="tw" [class.open]="secOpen('h')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>History</b><span class="n">{{ history().length }}</span><span class="sp"></span>@if (secOpen('h') && history().length) { <a class="lk" (click)="clearHistory(); $event.stopPropagation()">Clear</a> }</div>
+        @if (secOpen('h')) {
+          @for (h of histShown(); track $index) {
             <div class="rn" (click)="openHist(h)" (contextmenu)="histMenu($event, h)" [title]="h.url + ' (right-click: Save to a Collection…)'"><span [class]="'m ' + h.request.method">{{ h.request.method === 'DELETE' ? 'DEL' : h.request.method }}</span>
               <span class="nm" translate="no">{{ shortUrl(h.url || h.request.url) }}</span><span class="st" [class.bad]="!h.status || h.status >= 400">{{ h.status || '✕' }}</span></div>
           } @empty { <div class="mut pad">Requests you send appear here.</div> }
-        </div>
         }
+        </div>
       </div>
     </div>
 
@@ -122,20 +142,74 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       <div class="rtabs" role="tablist">
         @for (t of openTabs(); track t.key; let i = $index) {
           @let d = i === active() ? draft() : t;
-          <div class="rt" role="tab" [class.on]="i === active()" [attr.aria-selected]="i === active()" (click)="switchTab(i)" (auxclick)="$event.button === 1 && closeTab(i, $event)" [title]="d.req.url">
+          <div class="rt" role="tab" [class.on]="i === active() && !viewOn()" [attr.aria-selected]="i === active() && !viewOn()" (click)="switchTab(i); viewOn.set(false)" (auxclick)="$event.button === 1 && closeTab(i, $event)" [title]="d.req.url">
             <span [class]="'m ' + d.req.method">{{ d.req.method === 'DELETE' ? 'DEL' : d.req.method }}</span>
             <span class="nm" translate="no">{{ tabTitle(d.req) || 'Untitled Request' }}</span>
             @if (d.dirty) { <span class="dot" title="Not saved"></span> }
             <a class="cx" (click)="closeTab(i, $event)" title="Close">✕</a>
           </div>
         }
-        <a class="nt" (click)="newTab()" title="New request">+</a>
+        @if (view(); as vw) {
+          <div class="rt vt" role="tab" [class.on]="viewOn()" [attr.aria-selected]="viewOn()" (click)="viewOn.set(true)" (auxclick)="$event.button === 1 && closeView($event)" [title]="vw.kind === 'env' ? 'Environment' : 'API specification'">
+            @if (vw.kind === 'env') { <svg class="eic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" /></svg> } @else { <span class="m SPEC">API</span> }
+            <span class="nm" translate="no">{{ vw.name }}</span>
+            @if (vw.kind === 'env' && envDirty()) { <span class="dot" title="Not saved"></span> }
+            @if (vw.kind === 'spec' && specDirty()) { <span class="dot" title="Not saved"></span> }
+            <a class="cx" (click)="closeView($event)" title="Close">✕</a>
+          </div>
+        }
+        <a class="nt" (click)="newTab(); viewOn.set(false)" title="New request">+</a>
         <span class="sp"></span>
         <button type="button" class="envb" (click)="envMenu($event)" [class.on]="!!envId()" title="Environment: its variables win over the session's">
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
           <span translate="no">{{ envName() || 'No Environment' }}</span><span class="cv">▾</span></button>
         <button type="button" class="ib" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in this request and where their values come from">{{ '{ }' }}</button>
       </div>
+      @if (viewOn() && view(); as vw) {
+      <div class="card vpanel">
+        @if (vw.kind === 'env') {
+          @if (envEdit(); as e) {
+            <div class="vh">
+              <svg class="eic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" /></svg>
+              <input class="vname" [(ngModel)]="e.name" [disabled]="e.id === 'globals'" placeholder="Environment name" aria-label="Environment name" />
+              <span class="mut">{{ e.id === 'globals' ? 'used by every request' : e.id === envId() ? 'the active environment' : 'environment' }} · {{ e.vars.length }} variables</span>
+              <span class="sp"></span>
+              @if (e.id && e.id !== 'globals') { @if (e.id === envId()) { <button type="button" (click)="useEnv('')">Stop Using</button> } @else { <button type="button" (click)="useEnv(e.id)">Use This Environment</button> } }
+              @if (e.id) { <button type="button" (click)="exportEnv(e.id)">Export…</button> }
+              <button type="button" class="pri" (click)="saveEnv()" [disabled]="!envDirty()">Save</button>
+              @if (e.id) { <button type="button" class="ib" (click)="envItemMenu($event, e)" title="More">⋯</button> }
+            </div>
+            <div class="vbody">
+              <ng-container *ngTemplateOutlet="envTable; context: { $implicit: e }" />
+              <div class="mut sm">Secret values are kept in the computer's credential store and never shown again. Values win in this order: local › environment › session › collection › globals.</div>
+            </div>
+          } @else { <div class="mut pad">Loading…</div> }
+        } @else {
+          @if (specView(); as sv) {
+            <div class="vh">
+              <span class="m SPEC big">API</span><b class="vtitle" translate="no">{{ sv.spec.name }}</b>
+              <span class="mut">{{ sv.spec.kind }}@if (sv.spec.version) { · version {{ sv.spec.version }} } · {{ sv.ops.length }} operations @if (sv.spec.collection) { · collection <a class="lk" (click)="revealColl(sv.spec.collection)">{{ collName(sv.spec.collection) }}</a> }</span>
+              <span class="sp"></span>
+              <button type="button" (click)="syncSpec(sv.spec.id)" [title]="sv.spec.collection ? 'Add the operations the collection does not have yet (the requests already there keep their changes)' : 'Make a collection from this document'">{{ sv.spec.collection ? 'Update Collection' : 'Make a Collection' }}</button>
+              <button type="button" (click)="exportSpec(sv.spec.id)">Export…</button>
+              @if (specTab() === 'def') { <button type="button" class="pri" (click)="saveSpec()" [disabled]="!specDirty()">Save</button> }
+              <button type="button" class="ib" (click)="specMenu($event, sv.spec)" title="More">⋯</button>
+            </div>
+            <div class="tabs"><a [class.on]="specTab() === 'ops'" (click)="specTab.set('ops')">Operations <i>{{ sv.ops.length }}</i></a><a [class.on]="specTab() === 'def'" (click)="specTab.set('def')">Definition</a></div>
+            @if (sv.err) { <div class="err">{{ sv.err }}</div> }
+            <div class="vbody">
+              @if (specTab() === 'ops') {
+                <table class="kv ops"><thead><tr><th>Method</th><th>Path</th><th>Name</th><th>Folder</th></tr></thead><tbody>
+                  @for (o of sv.ops; track $index) { <tr><td><span [class]="'m ' + o.method">{{ o.method === 'DELETE' ? 'DEL' : o.method }}</span></td><td class="mono" translate="no">{{ o.path }}</td><td>{{ o.name }}</td><td class="mut">{{ o.folder }}</td></tr> }
+                </tbody></table>
+              } @else {
+                <app-code-area class="ce spec" [value]="specText()" [lang]="sv.spec.format === 'json' ? 'json' : ''" (valueChange)="specText.set($event)" [minHeight]="300" label="Definition" />
+              }
+            </div>
+          } @else { <div class="mut pad">Loading…</div> }
+        }
+      </div>
+      } @else {
       <div class="crumb">
         @if (draft().coll) { <span class="cc" translate="no">{{ collName(draft().coll) }}{{ draft().req.folder ? ' / ' + draft().req.folder : '' }} /</span> }
         <input class="rn0" [ngModel]="draft().req.name" (ngModelChange)="setReq({ name: $event })" placeholder="Untitled Request" spellcheck="false" translate="no" aria-label="Request name" />
@@ -378,7 +452,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             } @empty { <div class="empty">{{ wsLog().length ? 'No message matches the filter.' : 'Connect to open the WebSocket. Messages sent and received appear here.' }}</div> }
           </div>
           } @else {
-          <div class="tabs rtabs">
+          <div class="tabs rbar">
             <b class="rh">Response</b>
             @for (t of resTabsNow(); track t.k) { <a [class.on]="resTab() === t.k" (click)="resTab.set(t.k)">{{ t.l }}@if (resCount(t.k); as n) { <i [class.bad]="t.k === 'tests' && failed() > 0">{{ n }}</i> }</a> }
             <span class="sp"></span>
@@ -502,6 +576,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
           </div>
         }
       </div>
+      }
     </div>
 
     @if (varsOpen()) {
@@ -526,24 +601,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       </div>
     }
 
-    @if (envsOpen()) {
-      <div class="ov" (click)="envsOpen.set(false)"><div class="dlg wide envd" (click)="$event.stopPropagation()">
-        <h3>Environments</h3>
-        <div class="mut">Named sets of variables, as in Postman: choose one at the top right and its values win over the API session's. Secret values are kept in the computer's credential store and never shown again. Globals are used by every request.</div>
-        <div class="eg">
-          <div class="el">
-            @for (e of envs(); track e.id) { <div class="ei" [class.on]="envEdit()?.id === e.id" (click)="editEnv(e)" translate="no">{{ e.id === 'globals' ? 'Globals' : e.name }}<span class="ct">{{ e.vars.length }}</span></div> }
-            <button type="button" class="add" (click)="newEnv()">+ New Environment</button>
-            <button type="button" class="add" (click)="importEnvFile()">Import Postman Environment…</button>
-            <textarea class="code small" [(ngModel)]="envImportText" placeholder="…or paste a Postman environment (JSON) here" spellcheck="false"></textarea>
-            @if (envImportText.trim()) { <button type="button" (click)="importEnvText()">Import Pasted</button> }
-          </div>
-          <div class="ee">
-            @if (envEdit(); as e) {
-              <div class="row"><input [(ngModel)]="e.name" [disabled]="e.id === 'globals'" placeholder="Environment name" aria-label="Environment name" />
-                @if (e.id && e.id !== 'globals') { <a class="lk" (click)="useEnv(e.id)">Use It</a> }
-                @if (e.id) { <a class="lk" (click)="exportEnv(e.id)">Export…</a><a class="lk bad" (click)="deleteEnv(e)">{{ e.id === 'globals' ? 'Clear' : 'Delete' }}</a> }</div>
-              <table class="kv"><thead><tr><th></th><th>Variable</th><th>Value</th><th title="Kept in the credential store">Secret</th><th>Description</th><th></th></tr></thead><tbody>
+    <ng-template #envTable let-e>
+              <table class="kv envt"><thead><tr><th></th><th>Variable</th><th>Value</th><th title="Kept in the credential store">Secret</th><th>Description</th><th></th></tr></thead><tbody>
                 @for (v of e.vars; track $index) {
                   <tr><td><input type="checkbox" [ngModel]="!v.off" (ngModelChange)="v.off = !$event" /></td>
                     <td><input [(ngModel)]="v.key" placeholder="name" spellcheck="false" /></td>
@@ -564,13 +623,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 }
               </tbody></table>
               <button type="button" class="add" (click)="e.vars.push({ key: '', value: '' })">+ Add Variable</button>
-            } @else { <div class="mut pad">Choose an environment, make a new one or import one from Postman.</div> }
-          </div>
-        </div>
-        <div class="btns"><span class="sp"></span><button type="button" (click)="envsOpen.set(false)">Close</button>
-          <button type="button" class="pri" (click)="saveEnv()" [disabled]="!envEdit()">Save</button></div>
-      </div></div>
-    }
+    </ng-template>
     @if (cookiesOpen()) {
       <div class="ov" (click)="cookiesOpen.set(false)"><div class="dlg" (click)="$event.stopPropagation()">
         <h3>Cookies</h3>
@@ -679,6 +732,26 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .hist.shut { flex: none; } .ch.tog { cursor: pointer; user-select: none; gap: 6px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); display: flex; flex-direction: column; min-height: 0; }
     .colls { flex: 3; } .hist { flex: 2; }
+    .nav { flex: 1; } .nav .q { margin: 8px 10px 6px; }
+    .navl { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
+    .sec { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: var(--panel); border-top: 1px solid var(--line); cursor: pointer; user-select: none; }
+    .navl > .sec:first-child { border-top: 0; }
+    .sec b { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .sec .n { font-size: 11px; color: var(--faint); } .sec .lk { font-size: 12px; margin-left: 8px; }
+    .sec:hover b { color: var(--text); }
+    .ei2 { padding-left: 14px; }
+    .eic { width: 14px; height: 14px; fill: var(--muted); flex: none; } .eic.big { width: 18px; height: 18px; }
+    .act { font-size: 10px; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 50%, transparent); border-radius: 8px; padding: 0 6px; }
+    .m.SPEC { color: #a371f7; } .m.SPEC.big { font-size: 12px; }
+    .vpanel { flex: 1; min-height: 0; }
+    .vh { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .vh .vname { font-weight: 600; font-size: 14px; min-width: 180px; max-width: 320px; }
+    .vh .vtitle { font-size: 14px; }
+    .vbody { flex: 1; min-height: 0; overflow: auto; padding: 8px 6px; display: flex; flex-direction: column; }
+    .vbody .sm { padding: 8px 8px 0; }
+    .vbody app-code-area.spec { flex: 1; min-height: 300px; }
+    .ops td.mono { font-family: var(--mono); font-size: 12px; }
+    .rt.vt .eic { fill: var(--accent); }
     .ch { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
     .sp { flex: 1; }
     .lk { color: var(--accent); cursor: pointer; font-size: 12px; white-space: nowrap; }
@@ -754,7 +827,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .gt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
     .npw { position: relative; height: 0; z-index: 6; }
     .npop { position: absolute; right: 8px; top: 4px; width: 430px; max-width: calc(100% - 16px); background: var(--surface, #15181d); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px #0006; padding: 8px 12px 10px; font-size: 12px; max-height: 320px; overflow: auto; }
-    .rtabs { flex-wrap: wrap; row-gap: 4px; } .sub a { margin-left: 8px; cursor: pointer; color: var(--accent); }
+    .rbar { flex-wrap: wrap; row-gap: 4px; } .sub a { margin-left: 8px; cursor: pointer; color: var(--accent); }
     .npop.load { width: 520px; }
     .npop .nh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
     .npop .kv { width: 100%; border-collapse: collapse; } .npop .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .npop .kv td:first-child { color: var(--muted); width: 120px; }
@@ -1158,6 +1231,7 @@ export class ApiClient implements OnInit, OnDestroy {
     if (p) await this.choose(p);
     else if (this.sessions().length === 1) await this.choose(this.sessions()[0].path);
     await this.loadColls();
+    void this.loadSpecs();
     await this.loadEnvs();
     this.history.set(await this.backend.httpHistory().catch(() => []));
     void this.refreshVars();
@@ -1557,22 +1631,24 @@ export class ApiClient implements OnInit, OnDestroy {
     ]);
   }
   useEnv(id: string) { this.envId.set(id); try { localStorage.setItem('tw.api.environment', id); } catch { /* not kept */ } void this.refreshVars(); }
+  /** Manage Environments: the active environment (else Globals) opens in its tab. */
   openEnvs() {
-    void this.loadEnvs().then(() => { const cur = this.envs().find(e => e.id === this.envId()) ?? this.envs()[0]; if (cur) this.editEnv(cur); });
-    this.envsOpen.set(true);
+    void this.loadEnvs().then(() => { const cur = this.envs().find(e => e.id === this.envId()) ?? this.envsShown()[0]; if (cur) this.openEnvView(cur); });
   }
-  editEnv(e: HEnv) { this.envEdit.set(structuredClone(e)); this.reveal.set(new Set()); }
+  private envOrig = '';
+  editEnv(e: HEnv) { this.envEdit.set(structuredClone(e)); this.envOrig = JSON.stringify(e); this.reveal.set(new Set()); }
   newEnv() { this.envEdit.set({ id: '', name: tr('New Environment'), vars: [{ key: '', value: '' }] }); }
   toggleReveal(i: number) { const s = new Set(this.reveal()); if (s.has(i)) s.delete(i); else s.add(i); this.reveal.set(s); }
   async saveEnv() {
     const e = this.envEdit(); if (!e) return;
-    try { const saved = await this.backend.httpSaveEnvironment({ ...e, vars: e.vars.filter(v => v.key.trim()) }); await this.loadEnvs(); this.editEnv(saved); if (!this.envId() && saved.id !== 'globals' && !e.id) this.useEnv(saved.id); else void this.refreshVars(); this.ui.toast(tr('Saved {0}', saved.name), 'success'); }
+    try { const saved = await this.backend.httpSaveEnvironment({ ...e, vars: e.vars.filter(v => v.key.trim()) }); await this.loadEnvs(); this.editEnv(saved); if (this.view()?.kind === 'env') this.view.set({ kind: 'env', id: saved.id, name: saved.id === 'globals' ? 'Globals' : saved.name }); this.ui.toast(tr('Saved'), 'success'); if (!this.envId() && saved.id !== 'globals' && !e.id) this.useEnv(saved.id); else void this.refreshVars(); this.ui.toast(tr('Saved {0}', saved.name), 'success'); }
     catch (err) { this.ui.toast(errText(err), 'error'); }
   }
   async deleteEnv(e: HEnv) {
     if (!(await this.ui.confirm(e.id === 'globals' ? tr('Clear Globals') : tr('Delete Environment'), e.id === 'globals' ? tr('Remove every global variable?') : tr('Delete the environment {0} and its secret values?', e.name), e.id === 'globals' ? tr('Clear') : tr('Delete'), true))) return;
     // gone from the list at once; the backend deletes its file and (in the background) its secret values
     this.envEdit.set(null);
+    if (this.view()?.kind === 'env' && this.view()?.id === e.id) { this.view.set(null); this.viewOn.set(false); }
     if (e.id !== 'globals') { this.envList.update(l => l.filter(x => x.id !== e.id)); this.envs.update(l => l.filter(x => x.id !== e.id)); }
     if (this.envId() === e.id) this.useEnv('');
     try { await this.backend.httpDeleteEnvironment(e.id); this.ui.toast(e.id === 'globals' ? tr('Globals cleared') : tr('Deleted the environment {0}', e.name), 'success'); } catch (err) { this.ui.toast(errText(err), 'error'); }
@@ -1580,7 +1656,7 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   async importEnvFile() { try { const e = await this.backend.httpImportEnvironmentFile(); if (e?.id) this.envImported(e); } catch (err) { this.ui.toast(errText(err), 'error'); } }
   async importEnvText() { try { this.envImported(await this.backend.httpImportEnvironment(this.envImportText, '')); this.envImportText = ''; } catch (err) { this.ui.toast(errText(err), 'error'); } }
-  private envImported(e: HEnv) { void this.loadEnvs().then(() => this.editEnv(e)); this.ui.toast(tr('Imported the environment {0} ({1} variables)', e.name, e.vars.length), 'success'); }
+  private envImported(e: HEnv) { void this.loadEnvs().then(() => this.openEnvView(e)); this.ui.toast(tr('Imported the environment {0} ({1} variables)', e.name, e.vars.length), 'success'); }
   async exportEnv(id: string) { try { const p = await this.backend.httpExportEnvironmentFile(id); if (p) this.ui.toast(tr('Saved {0}', p), 'success'); } catch (e) { this.ui.toast(errText(e), 'error'); } }
   // ---- cookies ----
   async openCookies() { this.cookieList.set(await this.backend.httpCookies(this.path()).catch(() => [])); this.cookiesOpen.set(true); }
@@ -1759,6 +1835,97 @@ export class ApiClient implements OnInit, OnDestroy {
       { label: 'New Request Here', action: () => { this.openDraft(mkDraft({ ...newReq(), folder }, c.id, '', true)); this.saveColl = c.id; } },
     ]);
   }
+  // ---- the side panel's sections, and the environment or spec open in the main area ----
+  private readonly secState = signal<Record<string, boolean>>(readSecs());
+  secOpen(k: string) { return this.secState()[k] ?? k !== 'h'; }
+  toggleSec(k: string) { this.secState.update(m => ({ ...m, [k]: !this.secOpen(k) })); try { localStorage.setItem('tw.api.secs', JSON.stringify(this.secState())); } catch { /* not kept */ } }
+  private q() { return this.filter.trim().toLowerCase(); }
+  collsShown() { const q = this.q(); return q ? this.colls().filter(c => c.name.toLowerCase().includes(q) || this.rows(c).some(r => r.kind === 'req')) : this.colls(); }
+  envsShown(): HEnv[] {
+    const g = this.envs().find(e => e.id === 'globals') ?? { id: 'globals', name: 'Globals', vars: [] };
+    const l = [g, ...this.envList()], q = this.q();
+    return q ? l.filter(e => (e.id === 'globals' ? 'globals' : e.name.toLowerCase()).includes(q) || e.vars.some(v => v.key.toLowerCase().includes(q))) : l;
+  }
+  readonly specs = signal<HSpec[]>([]);
+  specsShown() { const q = this.q(); return q ? this.specs().filter(s => s.name.toLowerCase().includes(q)) : this.specs(); }
+  histShown() { const q = this.q(), l = this.history(); return (q ? l.filter(h => (h.request.method + ' ' + (h.url || h.request.url)).toLowerCase().includes(q)) : l).slice(0, 60); }
+  async loadSpecs() { this.specs.set(await this.backend.httpSpecs().catch(() => [] as HSpec[]) ?? []); }
+  readonly view = signal<{ kind: 'env' | 'spec'; id: string; name: string } | null>(null);
+  readonly viewOn = signal(false);
+  async openEnvView(e: HEnv) {
+    if (!(await this.leaveView())) return;
+    this.editEnv(structuredClone(this.envs().find(x => x.id === e.id) ?? e));
+    this.view.set({ kind: 'env', id: e.id, name: e.id === 'globals' ? 'Globals' : e.name }); this.viewOn.set(true);
+  }
+  async newEnvView() {
+    if (!(await this.leaveView())) return;
+    this.newEnv(); this.envOrig = '';
+    this.view.set({ kind: 'env', id: '', name: tr('New Environment') }); this.viewOn.set(true);
+    if (!this.secOpen('e')) this.toggleSec('e');
+  }
+  envDirty() { const e = this.envEdit(); return !!e && JSON.stringify(e) !== this.envOrig; }
+  /** Leaving an environment or spec with changes not saved: ask first. */
+  private async leaveView(): Promise<boolean> {
+    const v = this.view(); if (!v) return true;
+    if ((v.kind === 'env' && this.envDirty()) || (v.kind === 'spec' && this.specDirty())) {
+      return this.ui.confirm(tr('Changes Not Saved'), tr('Leave {0} without saving your changes?', v.name), tr('Leave'), true);
+    }
+    return true;
+  }
+  async closeView(ev?: Event) { ev?.stopPropagation(); if (!(await this.leaveView())) return; this.view.set(null); this.viewOn.set(false); this.envEdit.set(null); this.specView.set(null); }
+  envItemMenu(ev: MouseEvent, e: HEnv) {
+    ev.preventDefault();
+    const g = e.id === 'globals', copy = () => void this.backend.httpSaveEnvironment({ ...structuredClone(e), id: '', name: e.name + ' copy', vars: e.vars.filter(v => !v.secret) }).then(n => this.loadEnvs().then(() => this.openEnvView(n))).catch(err => this.ui.toast(errText(err), 'error'));
+    this.ui.showMenu(ev, [
+      { label: 'Open', action: () => void this.openEnvView(e) },
+      ...(g ? [] : [e.id === this.envId() ? { label: 'Stop Using', action: () => this.useEnv('') } : { label: 'Use This Environment', action: () => this.useEnv(e.id) }]),
+      { separator: true },
+      ...(g ? [] : [{ label: 'Rename', action: () => void this.openEnvView(e) }, { label: 'Duplicate', icon: 'copy', action: copy }]),
+      { label: 'Export…', action: () => void this.exportEnv(e.id) },
+      { separator: true },
+      { label: g ? 'Clear Globals' : 'Delete', action: () => void this.deleteEnv(e) },
+    ]);
+  }
+  readonly specView = signal<HSpecView | null>(null);
+  readonly specText = signal('');
+  readonly specTab = signal<'ops' | 'def'>('ops');
+  specDirty() { const v = this.specView(); return !!v && this.specText() !== v.text; }
+  async openSpecView(id: string) {
+    if (!(await this.leaveView())) return;
+    try {
+      const v = await this.backend.httpSpec(id);
+      this.specView.set(v); this.specText.set(v.text); this.specTab.set('ops');
+      this.view.set({ kind: 'spec', id, name: v.spec.name }); this.viewOn.set(true);
+    } catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async saveSpec() {
+    const v = this.specView(); if (!v) return;
+    try { const n = await this.backend.httpSaveSpec(v.spec.id, this.specText()); this.specView.set(n); this.specText.set(n.text); this.view.set({ kind: 'spec', id: n.spec.id, name: n.spec.name }); void this.loadSpecs(); this.ui.toast(tr('Saved'), 'success'); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async syncSpec(id: string) {
+    if (this.specView()?.spec.id === id && this.specDirty()) await this.saveSpec();
+    try { const m = await this.backend.httpSpecSync(id); this.ui.toast(m, 'success'); await this.loadColls(); await this.loadSpecs(); if (this.specView()?.spec.id === id) this.specView.set(await this.backend.httpSpec(id)); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async exportSpec(id: string) { try { const p = await this.backend.httpSpecExport(id); if (p) this.ui.toast(tr('Saved {0}', p), 'success'); } catch (e) { this.ui.toast(errText(e), 'error'); } }
+  specMenu(ev: MouseEvent, sp: HSpec) {
+    ev.preventDefault();
+    this.ui.showMenu(ev, [
+      { label: 'Open', action: () => void this.openSpecView(sp.id) },
+      { label: sp.collection ? 'Update Collection' : 'Make a Collection', action: () => void this.syncSpec(sp.id) },
+      ...(sp.collection ? [{ label: 'Show the Collection', action: () => this.revealColl(sp.collection!) }] : []),
+      { label: 'Export…', action: () => void this.exportSpec(sp.id) },
+      { separator: true },
+      { label: 'Delete', action: () => void this.deleteSpec(sp) },
+    ]);
+  }
+  async deleteSpec(sp: HSpec) {
+    if (!(await this.ui.confirm(tr('Delete API'), tr('Delete the API document {0}? Its collection is kept.', sp.name), tr('Delete'), true))) return;
+    try { await this.backend.httpDeleteSpec(sp.id); if (this.view()?.kind === 'spec' && this.view()?.id === sp.id) { this.view.set(null); this.viewOn.set(false); this.specView.set(null); } await this.loadSpecs(); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  revealColl(id: string) { if (!this.secOpen('c')) this.toggleSec('c'); this.opened.update(s => new Set([...s, 'c:' + id])); }
   /** A :name path variable's value, set from the URL box. */
   setPathVar(key: string, value: string) {
     const pv = (this.draft().req.pathVars ?? []).map(p => p.key === key ? { ...p, value } : p);
@@ -1829,6 +1996,7 @@ export class ApiClient implements OnInit, OnDestroy {
     } catch (e) { this.importErr.set(errText(e)); }
   }
   private importDone(c: HCollection) {
+    void this.loadSpecs();
     this.colls.update(l => [...l.filter(x => x.id !== c.id), c].sort((a, b) => a.name.localeCompare(b.name)));
     this.opened.update(s => new Set([...s, 'c:' + c.id]));
     this.importOpen.set(false); this.importText = ''; this.importName = '';
@@ -1970,6 +2138,7 @@ export class ApiClient implements OnInit, OnDestroy {
   }
 }
 
+function readSecs(): Record<string, boolean> { try { return JSON.parse(localStorage.getItem('tw.api.secs') || '{}'); } catch { return {}; } }
 function readNum(k: string, d: number): number { try { const v = localStorage.getItem(k); return v === null || v === '' || isNaN(+v) ? d : +v; } catch { return d; } }
 function readMono(): boolean { try { return localStorage.getItem('tw.api.mono') === '1'; } catch { return false; } }
 
