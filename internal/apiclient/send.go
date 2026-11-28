@@ -569,6 +569,7 @@ func Send(ctx context.Context, r Request, t *Target) Response {
 		}
 		res.ReqHeaders = t.headers(req.Header)
 		var tm Timing
+		var ni NetInfo
 		var dnsAt, conAt, tlsAt time.Time
 		sent := time.Now()
 		trace := &httptrace.ClientTrace{
@@ -578,6 +579,12 @@ func Send(ctx context.Context, r Request, t *Target) Response {
 			ConnectDone:       func(string, string, error) { tm.Connect = ms(time.Since(conAt)) },
 			TLSHandshakeStart: func() { tlsAt = time.Now() },
 			TLSHandshakeDone:  func(tls.ConnectionState, error) { tm.TLS = ms(time.Since(tlsAt)) },
+			GotConn: func(g httptrace.GotConnInfo) {
+				if g.Conn != nil {
+					ni.Remote, ni.Local = g.Conn.RemoteAddr().String(), g.Conn.LocalAddr().String()
+				}
+				ni.Reused = g.Reused
+			},
 			GotFirstResponseByte: func() {
 				tm.FirstByte = ms(time.Since(sent))
 			},
@@ -612,6 +619,17 @@ func Send(ctx context.Context, r Request, t *Target) Response {
 			}
 		}
 		res.Status, res.StatusText, res.Proto, res.Timing = resp.StatusCode, resp.Status, resp.Proto, tm
+		if cs := resp.TLS; cs != nil {
+			ni.TLS, ni.Cipher = tls.VersionName(cs.Version), tls.CipherSuiteName(cs.CipherSuite)
+			if len(cs.PeerCertificates) > 0 {
+				c := cs.PeerCertificates[0]
+				ni.CertSubject, ni.CertIssuer, ni.CertExpires = c.Subject.CommonName, c.Issuer.CommonName, c.NotAfter.UTC().Format(time.RFC3339)
+			}
+		}
+		if ni.Remote != "" || ni.TLS != "" {
+			n := ni
+			res.Net = &n
+		}
 		if err != nil {
 			res.Error = err.Error()
 		}

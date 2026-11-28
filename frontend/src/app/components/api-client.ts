@@ -1,8 +1,9 @@
 import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { VarHover } from '../core/var-hover.service';
+import { ApiContext } from '../core/api-context.service';
 import { FormsModule } from '@angular/forms';
 import { Backend, errText } from '../core/backend';
-import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
+import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HLoadStats, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
 import { TabView } from '../core/tabs.service';
 import { Ui } from '../core/ui.service';
 import { tr } from '../core/i18n';
@@ -51,8 +52,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
   selector: 'app-api-client',
   imports: [FormsModule, SessionSelect, Combo, CodeArea, VarInput, ApiAuth],
   template: `
-  <div class="ac" [class.withvars]="varsOpen()">
+  <div class="ac" [class.withvars]="varsOpen()" [style.--sw.px]="sideW()">
     <div class="side">
+      <div class="grip" (mousedown)="gripDown($event)" (dblclick)="setSideW(270)" title="Drag to change the width (double-click: back to the usual)" role="separator" aria-orientation="vertical"></div>
       <div class="card colls">
         <div class="ch"><b>Collections</b><span class="sp"></span>
           <a class="lk" (click)="importOpen.set(true)" title="Postman collection, OpenAPI / Swagger document or cURL">Import</a>
@@ -100,14 +102,16 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
           </div>
         </div>
       }
-      <div class="card hist">
-        <div class="ch"><b>History</b><span class="sp"></span>@if (history().length) { <a class="lk" (click)="clearHistory()">Clear</a> }</div>
+      <div class="card hist" [class.shut]="!histOpen()">
+        <div class="ch tog" (click)="toggleHist()"><b>{{ histOpen() ? '▾' : '▸' }} History</b>@if (!histOpen() && history().length) { <span class="mut">&nbsp;{{ history().length }}</span> }<span class="sp"></span>@if (histOpen() && history().length) { <a class="lk" (click)="clearHistory(); $event.stopPropagation()">Clear</a> }</div>
+        @if (histOpen()) {
         <div class="tl">
           @for (h of history().slice(0, 60); track $index) {
-            <div class="rn" (click)="openHist(h)" [title]="h.url"><span [class]="'m ' + h.request.method">{{ h.request.method === 'DELETE' ? 'DEL' : h.request.method }}</span>
+            <div class="rn" (click)="openHist(h)" (contextmenu)="histMenu($event, h)" [title]="h.url + ' (right-click: Save to a Collection…)'"><span [class]="'m ' + h.request.method">{{ h.request.method === 'DELETE' ? 'DEL' : h.request.method }}</span>
               <span class="nm" translate="no">{{ shortUrl(h.url || h.request.url) }}</span><span class="st" [class.bad]="!h.status || h.status >= 400">{{ h.status || '✕' }}</span></div>
           } @empty { <div class="mut pad">Requests you send appear here.</div> }
         </div>
+        }
       </div>
     </div>
 
@@ -286,7 +290,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                     <div class="gq"><div><div class="sub0">Query</div><app-code-area class="ce" [value]="draft().req.body!.raw ?? ''" (valueChange)="setBody({ raw: $event })" placeholder="query { … }" /></div>
                       <div><div class="sub0">GraphQL Variables</div><app-code-area class="ce" [value]="draft().req.body!.graphqlVars ?? ''" (valueChange)="setBody({ graphqlVars: $event })" placeholder="{ }" /></div></div>
                   }
-                  @default { <app-code-area class="ce pad3" [value]="draft().req.body?.raw ?? ''" (valueChange)="setBody({ raw: $event })" [minHeight]="140" /> }
+                  @default { <app-code-area class="ce pad3" [value]="draft().req.body?.raw ?? ''" [lang]="draft().req.body?.mode ?? ''" (valueChange)="setBody({ raw: $event })" [minHeight]="140" /> }
                 }
                 }
               }
@@ -370,7 +374,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             } @empty { <div class="empty">{{ wsLog().length ? 'No message matches the filter.' : 'Connect to open the WebSocket. Messages sent and received appear here.' }}</div> }
           </div>
           } @else {
-          <div class="tabs">
+          <div class="tabs rtabs">
             <b class="rh">Response</b>
             @for (t of resTabsNow(); track t.k) { <a [class.on]="resTab() === t.k" (click)="resTab.set(t.k)">{{ t.l }}@if (resCount(t.k); as n) { <i [class.bad]="t.k === 'tests' && failed() > 0">{{ n }}</i> }</a> }
             <span class="sp"></span>
@@ -384,10 +388,51 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 </button>
                 <select class="fs pretty" [ngModel]="pretty() ? 'p' : 'r'" (ngModelChange)="pretty.set($event === 'p')"><option value="p">Pretty</option><option value="r">Raw</option></select>
               }
+              <button type="button" class="rb" [class.on]="netOpen()" (click)="netOpen.set(!netOpen()); loadOpen.set(false)" title="Network: the addresses, TLS and certificate, and the time of each step">🌐 Network</button>
+              <button type="button" class="rb" [class.on]="loadOpen()" (click)="loadOpen.set(!loadOpen()); netOpen.set(false)" title="Load test: send this request many times and see the latency">⚡ Load test</button>
+              <button type="button" class="rb" (click)="saveResMenu($event)" title="Save the response">💾 Save Response ▾</button>
+              <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()" title="The AI writes tests for this request from its last response and puts them in its Tests script">{{ genBusy() ? '✦ Writing tests…' : '✦ Generate Tests' }}</button>
               <button type="button" class="ib" (click)="resMenu($event)" title="More">⋯</button>
             }
           </div>
           <div class="body">
+            @if (netOpen() && res(); as r) {
+              <div class="npw"><div class="npop" role="dialog" aria-label="Network">
+                <div class="nh"><b>Network</b><span class="sp"></span><button type="button" class="ib" (click)="netOpen.set(false)" aria-label="Close">✕</button></div>
+                <table class="kv">
+                  <tr><td>Remote address</td><td>{{ r.net?.remote || '—' }}</td></tr>
+                  <tr><td>Local address</td><td>{{ r.net?.local || '—' }}@if (r.net?.reused) { <span class="mut"> (connection reused)</span> }</td></tr>
+                  <tr><td>Protocol</td><td>{{ r.proto || '—' }}</td></tr>
+                  @if (r.net?.tls) {
+                    <tr><td>TLS</td><td>{{ r.net?.tls }} · {{ r.net?.cipher }}</td></tr>
+                    <tr><td>Certificate</td><td>{{ r.net?.certSubject || '—' }} <span class="mut">issued by {{ r.net?.certIssuer || '—' }}</span></td></tr>
+                    <tr><td>Valid until</td><td [class.bad]="certSoon(r)">{{ r.net?.certExpires?.slice(0, 10) }}</td></tr>
+                  } @else { <tr><td>TLS</td><td class="mut">not used (HTTP)</td></tr> }
+                  @for (p of phases(r); track p.l) { <tr><td>{{ p.l }}</td><td>{{ p.v.toFixed(1) }} ms</td></tr> }
+                </table>
+              </div></div>
+            }
+            @if (loadOpen()) {
+              <div class="npw"><div class="npop load" role="dialog" aria-label="Load test">
+                <div class="nh"><b>Load test</b><span class="mut">{{ draft().req.method }} {{ shortUrl(draft().req.url) }}</span><span class="sp"></span><button type="button" class="ib" (click)="loadOpen.set(false)" aria-label="Close">✕</button></div>
+                <div class="lrow">
+                  <label>Requests <input type="number" min="1" max="100000" [(ngModel)]="loadCount" [disabled]="loadRunning()" /></label>
+                  <label>At once <input type="number" min="1" max="200" [(ngModel)]="loadPar" [disabled]="loadRunning()" /></label>
+                  @if (loadRunning()) { <button type="button" (click)="stopLoad()">Stop</button> } @else { <button type="button" class="primary" (click)="runLoad()" [disabled]="!draft().req.url.trim()">Run</button> }
+                </div>
+                <div class="mut sm">Sent as it is now, without its scripts and not kept in the history. A Production session's changes are refused.</div>
+                @if (loadStats(); as ls) {
+                  <div class="lbar"><i [style.width.%]="ls.total ? ls.done * 100 / ls.total : 0"></i></div>
+                  <div class="lst">
+                    <span><b>{{ ls.done }}</b>/{{ ls.total }} done</span><span [class.bad]="ls.errors > 0"><b>{{ ls.errors }}</b> errors</span>
+                    <span>avg <b>{{ ls.avg.toFixed(0) }}</b> ms</span><span>p50 <b>{{ ls.p50.toFixed(0) }}</b></span><span>p95 <b>{{ ls.p95.toFixed(0) }}</b></span><span>p99 <b>{{ ls.p99.toFixed(0) }}</b></span>
+                    <span>min {{ ls.min.toFixed(0) }} · max {{ ls.max.toFixed(0) }}</span><span><b>{{ ls.rps.toFixed(1) }}</b> req/s</span>
+                  </div>
+                  <svg class="spark" viewBox="0 0 300 50" preserveAspectRatio="none" aria-label="Latency of the last requests"><polyline [attr.points]="sparkPts(ls.series)" /></svg>
+                  <div class="mut sm">@for (c of keys(ls.codes); track c) { <code>{{ c }}</code> × {{ ls.codes[c] }}&nbsp; } @if (ls.firstErr) { · first error: {{ ls.firstErr }} } @if (ls.stopped) { · stopped }</div>
+                }
+              </div></div>
+            }
             @if (res(); as r) {
               @if (r.error) { <div class="err">{{ r.error }}</div> }
               @if (r.skipped) { <div class="mut pad">The pre-request script skipped this request (pm.execution.skipRequest).</div> }
@@ -406,7 +451,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 }
                 @case ('tests') {
                   @for (t of r.tests ?? []; track $index) { <div class="tr" [class.bad]="!t.pass"><b>{{ t.pass ? '✓ PASS' : '✕ FAIL' }}</b> {{ t.name }}@if (t.error) { <span class="mut"> — {{ t.error }}</span> }</div> }
-                  @empty { <div class="mut pad">No tests. Add some in the request's Scripts tab (After response).</div> }
+                  @empty { <div class="mut pad gt">No tests for this request. Write some in its Scripts tab (After response), or let the AI write them from this response.
+                    <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()">{{ genBusy() ? '✦ Writing tests…' : '✦ Generate Tests' }}</button></div> }
+                  @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
                   @if (r.vars && keys(r.vars).length) { <div class="sub">Variables set: @for (k of keys(r.vars); track k) { <code>{{ k }}</code> } </div> }
                   @if (r.envSet && keys(r.envSet).length) { <div class="sub">Kept in the environment: @for (k of keys(r.envSet); track k) { <code>{{ k }}</code> } </div> }
                   @if (r.collSet && keys(r.collSet).length) { <div class="sub">Kept in the collection: @for (k of keys(r.collSet); track k) { <code>{{ k }}</code> } </div> }
@@ -578,11 +625,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     @if (saveOpen()) {
       <div class="ov" (click)="saveOpen.set(false)"><div class="dlg sm" (click)="$event.stopPropagation()">
         <h3>Save Request</h3>
-        <label>Name<input [(ngModel)]="saveName" /></label>
+        <label>Name<input [(ngModel)]="saveName" [placeholder]="saveDefault" /></label>
         <label>Collection<select class="fs" [(ngModel)]="saveColl"><option value="">New collection…</option>@for (c of colls(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
         @if (!saveColl) { <label>New collection's name<input [(ngModel)]="saveNewColl" /></label> }
         <label>Folder (optional)<input [(ngModel)]="saveFolder" placeholder="Interfaces/Ports" /></label>
-        <div class="btns"><span class="sp"></span><button type="button" (click)="saveOpen.set(false)">Cancel</button><button type="button" class="pri" (click)="saveAs()" [disabled]="!saveName.trim() || (!saveColl && !saveNewColl.trim())">Save</button></div>
+        <div class="btns"><span class="sp"></span><button type="button" (click)="saveOpen.set(false)">Cancel</button><button type="button" class="pri" (click)="saveAs()" [disabled]="!saveColl && !saveNewColl.trim()">Save</button></div>
       </div></div>
     }
     @if (runColl(); as c) {
@@ -616,9 +663,12 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
   `,
   styles: [`
     :host { display: block; height: 100%; }
-    .ac.withvars { grid-template-columns: minmax(230px, 300px) 1fr 290px; }
-    .ac { height: 100%; display: grid; grid-template-columns: minmax(230px, 300px) 1fr; gap: 10px; padding: 10px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); font-size: 13px; position: relative; }
-    .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .ac.withvars { grid-template-columns: var(--sw, 270px) minmax(0, 1fr) 290px; }
+    .ac { height: 100%; display: grid; grid-template-columns: var(--sw, 270px) minmax(0, 1fr); gap: 10px; padding: 10px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); font-size: 13px; position: relative; }
+    .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; position: relative; }
+    .grip { position: absolute; top: 0; bottom: 0; right: -9px; width: 8px; cursor: col-resize; z-index: 4; border-radius: 4px; }
+    .grip:hover, .grip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .hist.shut { flex: none; } .ch.tog { cursor: pointer; user-select: none; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); display: flex; flex-direction: column; min-height: 0; }
     .colls { flex: 3; } .hist { flex: 2; }
     .ch { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
@@ -679,6 +729,21 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .scr .sh { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; }
     pre.out { margin: 0; padding: 10px 14px; font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
     pre.out.small { font-size: 11.5px; background: var(--surface-2); margin: 6px 12px; border-radius: var(--r); }
+    .rb { height: 24px; padding: 0 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); white-space: nowrap; cursor: pointer; }
+    .rb.on { border-color: var(--accent); }
+    .rb.ai { background: #7c3aed; border-color: #7c3aed; color: #fff; } .rb.ai:disabled { opacity: .7; }
+    .gt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+    .npw { position: relative; height: 0; z-index: 6; }
+    .npop { position: absolute; right: 8px; top: 4px; width: 430px; max-width: calc(100% - 16px); background: var(--surface, #15181d); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px #0006; padding: 8px 12px 10px; font-size: 12px; max-height: 320px; overflow: auto; }
+    .rtabs { flex-wrap: wrap; row-gap: 4px; } .sub a { margin-left: 8px; cursor: pointer; color: var(--accent); }
+    .npop.load { width: 520px; }
+    .npop .nh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .npop .kv { width: 100%; border-collapse: collapse; } .npop .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .npop .kv td:first-child { color: var(--muted); width: 120px; }
+    .npop .bad { color: var(--danger, #f87171); }
+    .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
+    .lbar { height: 4px; background: var(--line); border-radius: 2px; margin: 8px 0; overflow: hidden; } .lbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+    .lst { display: flex; flex-wrap: wrap; gap: 4px 14px; } .sm { font-size: 11px; margin-top: 4px; }
+    .spark { width: 100%; height: 50px; margin-top: 6px; background: var(--surface-2); border-radius: 6px; } .spark polyline { fill: none; stroke: var(--accent, #58a6ff); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
     pre.json ::ng-deep .k { color: #60a5fa; } pre.json ::ng-deep .s { color: #34d399; } pre.json ::ng-deep .n { color: #f59e0b; } pre.json ::ng-deep .b { color: #c084fc; }
     .mono-btn { display: inline-flex; align-items: center; justify-content: center; padding: 3px 6px; color: var(--muted); }
     .mono-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
@@ -1040,7 +1105,7 @@ export class ApiClient implements OnInit, OnDestroy {
   importText = ''; importName = ''; importUseSession = true;
   readonly importErr = signal('');
   readonly saveOpen = signal(false);
-  saveName = ''; saveColl = ''; saveNewColl = ''; saveFolder = '';
+  saveName = ''; saveDefault = ''; saveColl = ''; saveNewColl = ''; saveFolder = '';
   readonly runColl = signal<HCollection | null>(null);
   runEnvId = '';
   runFolder = ''; runSession = ''; runEnv = ''; runIter = 1; runDelay = 0; runStop = false; runData = '';
@@ -1056,9 +1121,13 @@ export class ApiClient implements OnInit, OnDestroy {
   private offMon: (() => void) | null = null;
 
   private vh = inject(VarHover);
+  private apiCtx = inject(ApiContext);
+  private readonly ctxFn = () => this.aiContext();
   constructor() {
     // the {{variable}} hover boxes of the variable fields read and set these
     effect(() => { const l = this.varList(), env = this.envName(); untracked(() => { this.vh.vars.set(l); this.vh.target.set(env ? 'environment ' + env : 'globals'); this.vh.setter = (n, v) => this.setVarValue(n, v); }); });
+    effect(() => { if (this.visible()) this.apiCtx.get = this.ctxFn; });
+    effect(() => { this.draftKey(); untracked(() => this.genNote.set('')); });
     effect(() => { if (this.ui.apiImportAsked() && this.visible()) { this.importOpen.set(true); this.ui.apiImportAsked.set(0); } });
   }
 
@@ -1078,7 +1147,8 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   private offWs?: () => void;
   ngOnDestroy() {
-    this.offRun?.(); this.offMon?.(); this.offWs?.();
+    this.offRun?.(); this.offMon?.(); this.offWs?.(); this.offLoad?.();
+    if (this.apiCtx.get === this.ctxFn) this.apiCtx.get = null;
     for (const w of Object.values(this.wsState())) void this.backend.httpWsClose(w.id).catch(() => undefined);
     if (this.tickTimer) clearInterval(this.tickTimer);
   }
@@ -1134,6 +1204,27 @@ export class ApiClient implements OnInit, OnDestroy {
     if (c.session && c.session !== this.path() && !this.path()) void this.choose(c.session);
     else void this.refreshVars();
     if (this.reqTab() === 'code') void this.loadCode();
+  }
+  histMenu(ev: MouseEvent, h: HHistoryItem) {
+    ev.preventDefault();
+    this.ui.showMenu(ev, [
+      { label: 'Open', icon: 'open', action: () => this.openHist(h) },
+      { label: 'Save to a Collection…', icon: 'save', action: () => { this.openHist(h); this.askSave(); } },
+      { label: 'Copy URL', icon: 'copy', action: () => this.copy(h.url || h.request.url) },
+    ]);
+  }
+  // ---- the side panel: its width (dragged, kept) and History (folded by default, kept) ----
+  readonly sideW = signal(readNum('tw.api.sideW', 270));
+  readonly histOpen = signal(readNum('tw.api.histOpen', 0) === 1);
+  toggleHist() { this.histOpen.update(v => !v); try { localStorage.setItem('tw.api.histOpen', this.histOpen() ? '1' : '0'); } catch { /* not kept */ } }
+  setSideW(w: number) { this.sideW.set(Math.round(Math.max(180, Math.min(w, Math.max(260, window.innerWidth * 0.5))))); try { localStorage.setItem('tw.api.sideW', String(this.sideW())); } catch { /* not kept */ } }
+  gripDown(e: MouseEvent) {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = this.sideW();
+    const move = (m: MouseEvent) => this.sideW.set(Math.max(180, Math.min(w0 + m.clientX - x0, Math.max(260, window.innerWidth * 0.5))));
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setSideW(this.sideW()); };
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
   }
   openHist(h: HHistoryItem) {
     this.openDraft(mkDraft(withQuery(structuredClone(h.request)), '', '', true));
@@ -1517,14 +1608,15 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   askSave() {
     const d = this.draft();
-    this.saveName = d.req.name || (d.req.method + ' ' + shortPath(d.req.url));
+    this.saveDefault = d.req.method + ' ' + shortPath(d.req.url);
+    this.saveName = d.req.name && d.req.name !== this.saveDefault ? d.req.name : '';
     this.saveColl = this.colls()[0]?.id ?? '';
     this.saveNewColl = ''; this.saveFolder = d.req.folder ?? '';
     this.saveOpen.set(true);
   }
   async saveAs() {
     let c = this.colls().find(x => x.id === this.saveColl);
-    const req: HRequest = { ...wire(this.draft().req), id: '', name: this.saveName.trim(), folder: this.saveFolder.trim() };
+    const req: HRequest = { ...wire(this.draft().req), id: '', name: this.saveName.trim() || this.saveDefault, folder: this.saveFolder.trim() };
     c = c ? { ...c, requests: [...c.requests, req] } : { id: '', name: this.saveNewColl.trim(), session: this.path() || undefined, requests: [req] };
     const saved = await this.store(c);
     if (saved) {
@@ -1719,11 +1811,82 @@ export class ApiClient implements OnInit, OnDestroy {
     this.aiBusy.set(false);
   }
 
+  // ---- generate tests, network, load test ----
+  readonly genBusy = signal(false);
+  readonly genNote = signal('');
+  private readonly draftKey = computed(() => this.draft().key);
+  /** The AI writes tests for this request from its last response (status, time, body shape, key values, the error case) into its Tests script. */
+  async genTests() {
+    if (this.aiBusy()) return;
+    this.genBusy.set(true); this.aiBusy.set(true); this.genNote.set('');
+    const d = this.draft().req, r = this.res();
+    const ctx = [`The request: ${d.method} ${d.url}`, d.body?.raw ? 'Its body:\n' + d.body.raw.slice(0, 3000) : '',
+      r ? `The last answer: ${r.statusText}, ${r.ms} ms, Content-Type ${r.contentType ?? ''}\n${r.base64 ? '(binary)' : r.body.slice(0, 6000)}` : 'No answer yet: write tests from the request alone.',
+      `The current tests:\n${d.tests || '(none)'}`].filter(Boolean).join('\n\n');
+    const q = 'Write tests for this request with pm.test: the status code, the response time, that the body is the right type and shape, and the key values of this answer. ' +
+      'If the last answer was an error (4xx or 5xx), test what that error body looks like too, and guard the success checks with if (pm.response.code < 300). Keep the current tests; add new ones after them. Answer with the whole script only.';
+    try {
+      const a = await this.backend.aiAsk({ kind: 'apiscript', text: ctx, question: q, deviceType: '', protocol: 'HTTP' });
+      const m = /```(?:javascript|js)?\s*\n([\s\S]*?)```/.exec(a.text);
+      const code = (m ? m[1] : a.text).trim();
+      if (!code) throw new Error(tr('The AI wrote no tests.'));
+      this.setReq({ tests: code });
+      this.scriptTab.set('post');
+      const n = (code.match(/pm\.test\(/g) ?? []).length;
+      this.genNote.set(tr('✦ {0} tests written by the AI ({1}) into the Tests script (After response). Check them and Save the request to keep them.', n, a.model) + (a.removed ? ' ' + tr('{0} secrets were removed before sending.', a.removed) : ''));
+      this.resTab.set('tests');
+    } catch (e) { this.genNote.set(errText(e)); this.resTab.set('tests'); }
+    this.genBusy.set(false); this.aiBusy.set(false);
+  }
+  readonly netOpen = signal(false);
+  certSoon(r: HResponse) { const e = r.net?.certExpires; return !!e && new Date(e).getTime() - Date.now() < 30 * 864e5; }
+  saveResMenu(ev: MouseEvent) {
+    const r = this.res(); if (!r) return;
+    this.ui.showMenu(ev, [
+      { label: 'Save Response to File…', icon: 'save', action: () => void this.saveRes(r) },
+      { label: 'Save as Example…', icon: 'save', disabled: !!r.base64, action: () => void this.saveExample(r) },
+      { label: 'Copy Body', icon: 'copy', disabled: !!r.base64, action: () => this.copy(r.body) },
+    ]);
+  }
+  readonly loadOpen = signal(false);
+  readonly loadRunning = signal(false);
+  readonly loadStats = signal<HLoadStats | null>(null);
+  loadCount = 100;
+  loadPar = 10;
+  private offLoad?: () => void;
+  async runLoad() {
+    if (this.loadRunning()) return;
+    this.loadRunning.set(true); this.loadStats.set(null);
+    this.offLoad ??= this.backend.on('http:load', (s: HLoadStats) => { if (this.loadRunning()) this.loadStats.set(s); });
+    try { this.loadStats.set(await this.backend.httpLoadTest(this.sendReq(), Math.max(1, Math.min(100000, +this.loadCount || 1)), Math.max(1, Math.min(200, +this.loadPar || 1)))); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+    this.loadRunning.set(false);
+  }
+  stopLoad() { void this.backend.httpLoadStop().catch(() => {}); }
+  sparkPts(l: number[]) {
+    if (!l.length) return '';
+    const mx = Math.max(...l, 1), step = l.length > 1 ? 300 / (l.length - 1) : 0;
+    return l.map((v, i) => `${(i * step).toFixed(1)},${(48 - (v / mx) * 46).toFixed(1)}`).join(' ');
+  }
+  /** For the AI panel opened from this tab: the request, its collection and the last answer. */
+  private aiContext(): { label: string; text: string } | null {
+    const dr = this.draft(), d = dr.req, r = this.res();
+    if (!d.url.trim()) return null;
+    const coll = this.colls().find(c => c.id === dr.coll);
+    const text = [`The API Client's open request: ${d.method} ${d.url}` + (d.name ? ` ("${d.name}")` : ''),
+      dr.coll ? `Saved in collection ${coll?.name ?? dr.coll} (id ${dr.coll}), request id ${dr.id}${dr.dirty ? ' (with unsaved changes)' : ''}.` : 'Not saved in a collection.',
+      this.envName() ? `Environment: ${this.envName()}.` : '', this.path() ? `API session: ${this.path()}.` : '',
+      d.headers?.length ? 'Headers:\n' + d.headers.filter(h => !h.off && h.key).map(h => `${h.key}: ${/auth|token|key|secret|cookie/i.test(h.key) ? '•••' : h.value}`).join('\n') : '',
+      d.body?.raw ? 'Body:\n' + d.body.raw.slice(0, 3000) : '', d.preScript ? 'Pre-request script:\n' + d.preScript : '', d.tests ? 'Tests:\n' + d.tests : '',
+      r ? `Last answer: ${r.statusText || r.error}, ${r.ms} ms\n${r.base64 ? '(binary)' : r.body.slice(0, 4000)}` : 'Not sent yet.'].filter(Boolean).join('\n\n');
+    return { label: `${d.method} ${d.name || shortPath(d.url)}`, text };
+  }
+
   async clearHistory() { await this.backend.httpClearHistory().catch(() => {}); this.history.set([]); }
   copy(t: string) { void navigator.clipboard?.writeText(t).then(() => this.ui.toast(tr('Copied'), 'success')).catch(() => {}); }
   size(n: number) { return n < 1024 ? n + ' B' : n < 1 << 20 ? (n / 1024).toFixed(1) + ' KB' : (n / (1 << 20)).toFixed(1) + ' MB'; }
   isJson(r: HResponse) { const t = r.body.trimStart(); return /json/i.test(r.contentType ?? '') || t.startsWith('{') || t.startsWith('['); }
-  keys(o: Record<string, string>) { return Object.keys(o); }
+  keys(o: Record<string, unknown>) { return Object.keys(o); }
   shortUrl(u: string) { return shortPath(u); }
   phases(r: HResponse) {
     const t = r.timing, total = Math.max(t.total, 0.001);
@@ -1731,6 +1894,7 @@ export class ApiClient implements OnInit, OnDestroy {
   }
 }
 
+function readNum(k: string, d: number): number { try { const v = localStorage.getItem(k); return v === null || v === '' || isNaN(+v) ? d : +v; } catch { return d; } }
 function readMono(): boolean { try { return localStorage.getItem('tw.api.mono') === '1'; } catch { return false; } }
 
 function readEnv(): string { try { return localStorage.getItem('tw.api.environment') ?? ''; } catch { return ''; } }

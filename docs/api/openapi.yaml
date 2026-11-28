@@ -6838,6 +6838,11 @@ components:
                 timing:
                     $ref: '#/components/schemas/HTTPTiming'
                     description: Timing per phase.
+                net:
+                    description: 'Net: where it went and how it was secured (nil when nothing was connected).'
+                    anyOf:
+                        - $ref: '#/components/schemas/NetInfo'
+                        - type: "null"
                 method:
                     description: Method sent.
                     type: string
@@ -8027,6 +8032,30 @@ components:
                 - prio
                 - dscp
                 - "n"
+        NetInfo:
+            type: object
+            properties:
+                remote:
+                    description: the server's address and port
+                    type: string
+                local:
+                    description: this computer's address and port
+                    type: string
+                reused:
+                    description: an open connection was used again
+                    type: boolean
+                tls:
+                    description: '"TLS 1.3"'
+                    type: string
+                cipher:
+                    type: string
+                certSubject:
+                    type: string
+                certIssuer:
+                    type: string
+                certExpires:
+                    description: RFC 3339
+                    type: string
         PortResult:
             type: object
             properties:

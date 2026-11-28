@@ -592,7 +592,9 @@ export interface HTestResult { name: string; pass: boolean; error?: string; }
 export interface HCookie { name: string; value: string; domain?: string; path?: string; expires?: string; httpOnly?: boolean; secure?: boolean; }
 export interface HResponse { status: number; statusText: string; proto?: string; headers: HKV[]; body: string; base64?: boolean; contentType?: string; size: number; truncated?: boolean;
   ms: number; timing: { dns: number; connect: number; tls: number; firstByte: number; total: number }; method: string; url: string; reqHeaders: HKV[]; reqBody?: string;
-  cookies?: HCookie[]; tests?: HTestResult[]; logs?: string[]; vars?: Record<string, string>; error?: string; skipped?: boolean; envSet?: Record<string, string>; globalSet?: Record<string, string>; collSet?: Record<string, string>; }
+  cookies?: HCookie[]; tests?: HTestResult[]; logs?: string[]; vars?: Record<string, string>; error?: string; skipped?: boolean; envSet?: Record<string, string>; globalSet?: Record<string, string>; collSet?: Record<string, string>; net?: HNet; }
+export interface HNet { remote?: string; local?: string; reused?: boolean; tls?: string; cipher?: string; certSubject?: string; certIssuer?: string; certExpires?: string; }
+export interface HLoadStats { done: number; total: number; errors: number; avg: number; min: number; max: number; p50: number; p95: number; p99: number; rps: number; codes: Record<string, number>; series: number[]; running: boolean; stopped?: boolean; firstErr?: string; }
 export interface HSendRequest { session?: string; env?: string; collection?: string; environment?: string; request: HRequest; vars?: Record<string, string>; timeout?: number; noRedirects?: boolean; confirmed?: boolean; }
 export interface HRunStep { iteration: number; id: string; name: string; method: string; url: string; status: number; ms: number; tests?: HTestResult[]; error?: string; pass: boolean; }
 export interface HRunResult { steps: HRunStep[]; passed: number; failed: number; tests: number; ms: number; stopped?: boolean; }

@@ -218,6 +218,18 @@ type Timing struct {
 	Total     float64 `json:"total"`
 }
 
+// NetInfo is the connection a request used: the addresses and, for HTTPS, the TLS version, cipher and certificate.
+type NetInfo struct {
+	Remote      string `json:"remote,omitempty"` // the server's address and port
+	Local       string `json:"local,omitempty"`  // this computer's address and port
+	Reused      bool   `json:"reused,omitempty"` // an open connection was used again
+	TLS         string `json:"tls,omitempty"`    // "TLS 1.3"
+	Cipher      string `json:"cipher,omitempty"`
+	CertSubject string `json:"certSubject,omitempty"`
+	CertIssuer  string `json:"certIssuer,omitempty"`
+	CertExpires string `json:"certExpires,omitempty"` // RFC 3339
+}
+
 // TestResult of one pm.test.
 type TestResult struct {
 	Name  string `json:"name"` // the test's name (pm.test)
@@ -249,6 +261,8 @@ type Response struct {
 	Ms int64 `json:"ms"`
 	// Timing per phase.
 	Timing Timing `json:"timing"`
+	// Net: where it went and how it was secured (nil when nothing was connected).
+	Net *NetInfo `json:"net,omitempty"`
 	// Method sent.
 	Method string `json:"method"`
 	// URL sent (secret variables masked).

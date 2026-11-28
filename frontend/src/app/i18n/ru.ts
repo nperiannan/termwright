@@ -5712,6 +5712,16 @@ const ru: Record<string, string> = {
   'NetBench Workflow...': 'Рабочий процесс NetBench...', 'NetBench workflow': 'Рабочий процесс NetBench', 'The nine steps of the NetBench workflow': 'Девять шагов рабочего процесса NetBench',
   'NetBench · Emulated Network': 'NetBench · эмулированная сеть', 'NetBench · Simulated Network': 'NetBench · симулированная сеть', 'NetBench Overview': 'Обзор NetBench',
   'NetBench workflow: the nine steps from an empty host to a traffic report': 'Рабочий процесс NetBench: девять шагов от пустого хоста до отчёта о трафике', 'Do not show this when NetBench opens': 'Не показывать при открытии NetBench', 'NetBench (emulated network)': 'NetBench (эмулированная сеть)',
+  // API Client: response tools
+  'The AI wrote no tests.': 'ИИ не написал тестов.',
+  '✦ {0} tests written by the AI ({1}) into the Tests script (After response). Check them and Save the request to keep them.': '✦ ИИ ({1}) написал тестов: {0} — в скрипт тестов («После ответа»). Проверьте их и сохраните запрос.',
+  'No tests for this request. Write some in its Scripts tab (After response), or let the AI write them from this response.': 'У этого запроса нет тестов. Напишите их на вкладке «Скрипты» («После ответа») или поручите ИИ написать их по этому ответу.',
+  'Save to a Collection…': 'Сохранить в коллекцию…', 'Drag to change the width (double-click: back to the usual)': 'Перетащите, чтобы изменить ширину (двойной щелчок — обычная ширина)',
+  '✦ Generate Tests': '✦ Создать тесты', '✦ Writing tests…': '✦ Пишу тесты…', 'Send to run them': 'Отправить и запустить', 'Show the script': 'Показать скрипт',
+  '🌐 Network': '🌐 Сеть', '⚡ Load test': '⚡ Нагрузочный тест', '💾 Save Response ▾': '💾 Сохранить ответ ▾', 'Load test': 'Нагрузочный тест',
+  'Remote address': 'Адрес сервера', 'Local address': 'Локальный адрес', 'Valid until': 'Действителен до',
+  'not used (HTTP)': 'не используется (HTTP)', 'Requests': 'Запросов', 'At once': 'Одновременно',
+  'Sent as it is now, without its scripts and not kept in the history. A Production session\'s changes are refused.': 'Отправляется как есть, без скриптов и без записи в историю. Изменения в сессии Production не выполняются.',
 };
 
 export default ru;
