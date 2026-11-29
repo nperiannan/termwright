@@ -62,6 +62,8 @@ To build from source see the [README](../README.md#build).
 
 The first time Termwright starts (and once after updating to a new version; **Help → Welcome…** shows it again) a short welcome flow opens:
 
+**Reset to default settings…** (on the first Welcome page, under *Defaults*) lists every preference that is not the default - what it is now and what the default is, grouped as Appearance, Layout, Terminal and Behaviour - all ticked. **Reset N Settings** puts the ticked ones back to their defaults; untick any you want to keep. Sessions, accounts, passwords, folders, buttons, snippets, device types, paths, teams and sync settings are never listed or changed.
+
 1. **Look** - theme (Light, Dark or System), text size, folder colours and the start page buttons.
 2. **Sessions** - sessions of SecureCRT, PuTTY, SuperPuTTY, MobaXterm and OpenSSH found in their usual places are listed with an **Import** button; export files (SecureCRT `.xml`/`.zip` or Config folder, PuTTY/KiTTY `.reg`, SuperPuTTY `Sessions.xml`, MobaXterm, CSV) are one click away.
 3. **Security** - an optional **master password**. Type one (any 4 or more characters; a meter shows how strong it is - capitals, numbers and symbols help but are never required) and confirm it, or press **Skip**. It can be set, changed or removed later in Options → Passwords & Accounts → Master Password.

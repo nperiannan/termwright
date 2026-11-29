@@ -75,6 +75,8 @@ interface FileKind { label: string; title: string; filters: FileFilter[]; folder
             <label class="wchk"><input type="checkbox" [checked]="!!ui.settings()?.showSessionManager" (change)="ui.patchSettings({ showSessionManager: $any($event.target).checked })" /> Show the Session Manager</label>
             <label class="wchk"><input type="checkbox" [checked]="!!ui.settings()?.autoHideSessions" (change)="ui.patchSettings({ autoHideSessions: $any($event.target).checked })" /> Fold it away on NetBench, API, Syslog and SNMP tabs</label>
             <label class="wchk"><input type="checkbox" [checked]="!!ui.settings()?.showHomeCards" (change)="ui.patchSettings({ showHomeCards: $any($event.target).checked })" /> Show the Favourites and Recent cards on the start page</label>
+            <div class="lbl">Defaults</div>
+            <button type="button" class="reset" (click)="resetAll()" title="Lists every setting that is not the default, so you can put them back">Reset to default settings…</button>
           
         }
         @case (1) {
@@ -190,6 +192,7 @@ interface FileKind { label: string; title: string; filters: FileFilter[]; folder
     .fcs { display: inline-flex; align-items: center; gap: 4px; i { width: 14px; height: 11px; border-radius: 2px 3px 3px 3px; } }
     .fcs .tg { font-style: normal; font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
     .fcs .tg.soft { background: color-mix(in srgb, currentColor 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
+    .reset { margin: 2px 0 4px; }
     .wchk { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; color: var(--text); cursor: pointer; }
     /* small samples of the start page buttons */
     .seg.qbs button { height: 70px; gap: 6px; }
@@ -322,6 +325,12 @@ export class Welcome {
   }
 
   moreImport() { this.finish('import'); }
+
+  /** Lists the settings that are not the default (they can be put back, one by one). */
+  resetAll() {
+    this.ui.patchSettings({ welcomeSeen: WELCOME_VERSION });
+    this.ui.open('resetSettings');
+  }
 
   finish(then?: 'discover' | 'import') {
     this.ui.patchSettings({ welcomeSeen: WELCOME_VERSION });

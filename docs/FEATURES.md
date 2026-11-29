@@ -18,6 +18,7 @@ Everything Termwright does, one line each. Details and screenshots are in the [U
 
 - **Modern layout** (default): tabs, a Sessions button (every session with its icon, filter, connect), Quick Connect, SFTP, the theme switch, Settings and a ⋯ menu in one title bar.
 - **Styles**: **Glacier** (the default) - frosted glass on the title bar, Session Manager and start page, raised start page cards three to a row, graphite in the dark theme and icy in the light one - or **Standard**; Settings → General → Style.
+- **Reset to default settings**: Welcome (Help → Welcome…) → *Reset to default settings…* lists every preference that is not the default with its current and default value, all ticked; untick what you want to keep and reset the rest in one step. Sessions, accounts, passwords and other data are never touched.
 - **A plain start page and room for wide tabs**: the Session Manager and the Favourites / Recent cards are off by default on a new install (Options → Appearance, or the Welcome screen, turns them on), and *Fold the Session Manager away on NetBench, API, Syslog and SNMP tabs* gives those tabs the full width and brings it back on any other tab.
 - **Glass or flat folder and file icons**: in the Session Manager, the Files panel, SFTP and the folder picker; *As the style*, *Glass* or *Flat* (Settings → General → Folder and file icons).
 - **Start page**: a search-or-connect box, quick actions spread under it and cards for favourite and recent sessions (device icon, address, device facts, last used, live state).

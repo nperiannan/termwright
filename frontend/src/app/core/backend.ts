@@ -56,6 +56,8 @@ export class Backend {
   downloadCount() { return this.call<number>('DownloadCount'); }
   quit() { return this.call<void>('Quit'); }
   getSettings() { return this.call<Settings>('GetSettings'); }
+  settingsDiff() { return this.call<{ key: string; label: string; group: string; current: string; default: string }[] | null>('SettingsDiff'); }
+  settingsReset(keys: string[]) { return this.call<Settings>('SettingsReset', keys); }
   accountsInfo() { return this.call<AccountInfo[] | null>('AccountsInfo'); }
   accountSessions(name: string) { return this.call<string[] | null>('AccountSessions', name); }
   renameAccount(oldName: string, newName: string) { return this.call<void>('RenameAccount', oldName, newName); }
