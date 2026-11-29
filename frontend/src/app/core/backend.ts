@@ -277,6 +277,7 @@ export class Backend {
   syslogExport(q: SyslogQuery) { return this.call<string>('SyslogExport', q); }
   // ---- API client ----
   httpSend(r: HSendRequest) { return this.call<HResponse>('HTTPSend', r); }
+  httpCancel(id: string) { return this.call<boolean>('HTTPCancel', id); }
   httpWsConnect(r: HSendRequest) { return this.call<HWsOpen>('HTTPWSConnect', r); }
   httpWsSend(id: string, text: string, binary: boolean, vars: Record<string, string>) { return this.call<HWsMessage>('HTTPWSSend', id, text, binary, vars); }
   httpWsPing(id: string) { return this.call<void>('HTTPWSPing', id); }

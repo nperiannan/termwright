@@ -225,7 +225,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         <app-combo class="meth" [class]="'meth m-' + draft().req.method" [value]="draft().req.method" (valueChange)="setMethod($event)" [options]="methodOpts" placeholder="GET" emptyText="Type a new method" name="method" label="Method" />
         <app-var-input class="url" [value]="draft().req.url" (valueChange)="kind() === 'grpc' ? setReq({ url: $event }) : setUrl($event)" (enter)="primary()" [known]="known()" [placeholder]="urlHint()" label="URL" [pathVars]="kind() === 'grpc' ? null : (draft().req.pathVars ?? [])" (pathVar)="setPathVar($event.key, $event.value)" />
         @if (kind() === 'http') {
-          <div class="split-btn send"><button type="button" class="pri" (click)="send()" [disabled]="busy() || !draft().req.url.trim()">{{ busy() ? 'Sending…' : 'Send' }}</button><button type="button" class="pri dd" (click)="sendMenu($event)" [disabled]="busy() || !draft().req.url.trim()" title="Send and Download">▾</button></div>
+          <div class="split-btn send">@if (busy()) { <button type="button" class="pri stop" (click)="cancelSend()" title="Stop waiting and cancel the request">Cancel</button> } @else { <button type="button" class="pri" (click)="send()" [disabled]="!draft().req.url.trim()">Send</button> }<button type="button" class="pri dd" (click)="sendMenu($event)" [disabled]="busy() || !draft().req.url.trim()" title="Send and Download">▾</button></div>
         } @else {
           <button type="button" class="pri go" [class.stop]="!!ws()" (click)="primary()" [disabled]="(busy() && !ws()) || !draft().req.url.trim()">{{ primaryLabel() }}</button>
         }
@@ -426,8 +426,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
               }
               @case ('code') {
                 <div class="modes"><select class="fs" [ngModel]="lang()" (ngModelChange)="lang.set($event); loadCode()">@for (l of langsNow(); track l.v) { <option [value]="l.v">{{ l.l }}</option> }</select>
-                  <a class="lk" (click)="copy(code())">Copy</a><span class="mut">Secrets are environment variables in the code, never written out.</span></div>
-                <pre class="out" translate="no">{{ code() }}</pre>
+                  <a class="lk" (click)="copy(code())">Copy</a>
+                  @if (lang() === 'curl') { <a class="lk" (click)="pasteCode()" title="Paste a cURL command from the clipboard and use it as this request">Paste cURL</a>@if (codeDirty()) { <a class="lk" (click)="applyCurl()" title="Use the edited command as this request">Apply to request</a> } }
+                  <span class="mut">@if (codeDirty()) { Edited - Apply to request to use it. } @else if (lang() === 'curl') { Secrets are environment variables in the code, never written out. You can edit it or paste another cURL command. } @else { Secrets are environment variables in the code, never written out. }</span></div>
+                @if (lang() === 'curl') { <textarea class="out curl" translate="no" spellcheck="false" [ngModel]="code()" (ngModelChange)="code.set($event); codeDirty.set(true)" (paste)="onCodePaste()"></textarea> }
+                @else { <pre class="out" translate="no">{{ code() }}</pre> }
               }
             }
           </div>
@@ -516,6 +519,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 }
               </div></div>
             }
+            @if (busy() && res()) { <div class="sbar"><i></i></div> }
             @if (res(); as r) {
               @if (r.error) { <div class="err">{{ r.error }}</div> }
               @if (r.skipped) { <div class="mut pad">The pre-request script skipped this request (pm.execution.skipRequest).</div> }
@@ -558,6 +562,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 @if (!genBusy()) { <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>Generate Tests</span></button> }</div>
               @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
             }
+            @else if (busy()) { <div class="empty sending"><div class="sbar"><i></i></div>Sending {{ draft().req.method }} {{ shortUrl(draft().req.url) }}… {{ elapsed() }} s<br /><button type="button" class="rb" (click)="cancelSend()">Cancel</button></div> }
             @else { <div class="empty">Choose an API session or an environment, type a URL and press Send (or Enter).<br />Import a Postman collection or environment, an OpenAPI / Swagger document or cURL commands with Import.</div> }
           </div>
           }
@@ -868,6 +873,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .npop .kv { width: 100%; border-collapse: collapse; } .npop .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .npop .kv td:first-child { color: var(--muted); width: 120px; }
     .npop .bad { color: var(--danger, #f87171); }
     .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
+    .sbar { height: 3px; background: var(--line); border-radius: 2px; margin: 0 0 8px; overflow: hidden; position: relative; } .sbar i { position: absolute; top: 0; bottom: 0; width: 35%; background: var(--accent); border-radius: 2px; animation: sbar 1.1s ease-in-out infinite; }
+    @keyframes sbar { 0% { left: -35%; } 100% { left: 100%; } }
+    .sending { text-align: center; } .sending .sbar { max-width: 360px; margin: 0 auto 12px; } .sending .rb { margin-top: 8px; }
+    .bar .split-btn .pri.stop { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); border-right: 0; min-width: 70px; }
+    textarea.out.curl { width: 100%; min-height: 220px; resize: vertical; background: transparent; color: inherit; border: 0; outline: 0; margin: 0; padding: 10px 14px; font: 12px/1.5 var(--mono); white-space: pre; box-sizing: border-box; }
     .lbar { height: 4px; background: var(--line); border-radius: 2px; margin: 8px 0; overflow: hidden; } .lbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
     .lst { display: flex; flex-wrap: wrap; gap: 4px 14px; } .sm { font-size: 11px; margin-top: 4px; }
     .spark { width: 100%; height: 50px; margin-top: 6px; background: var(--surface-2); border-radius: 6px; } .spark polyline { fill: none; stroke: var(--accent, #58a6ff); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -1184,7 +1194,9 @@ export class ApiClient implements OnInit, OnDestroy {
   readonly apiFilter = (n: SessionNode) => n.protocol === 'API';
   readonly sessions = computed(() => flat(this.ui.tree()).filter(this.apiFilter));
   readonly colls = signal<HCollection[]>([]);
-  readonly opened = signal<Set<string>>(new Set());
+  /** Collections and folders that are open: kept, so the tree is as it was left. */
+  readonly opened = signal<Set<string>>(readOpened());
+  private readonly keepOpened = effect(() => { const l = [...this.opened()].slice(-500); try { localStorage.setItem('tw.api.opened', JSON.stringify(l)); } catch { /* not kept */ } });
   readonly draft = signal<Draft>(mkDraft(newReq()));
   /** The open request tabs; the active one's live copy is draft(). */
   readonly openTabs = signal<Draft[]>([this.draft()]);
@@ -1216,6 +1228,14 @@ export class ApiClient implements OnInit, OnDestroy {
   readonly resTab = signal('body');
   readonly res = signal<HResponse | null>(null);
   readonly busy = signal(false);
+  /** The send that can be cancelled, and the seconds it has been waiting. */
+  private sendId = '';
+  readonly elapsed = signal(0);
+  private elapsedT?: ReturnType<typeof setInterval>;
+  private startWait() { this.elapsed.set(0); const t0 = Date.now(); clearInterval(this.elapsedT); this.elapsedT = setInterval(() => this.elapsed.set(Math.floor((Date.now() - t0) / 1000)), 500); }
+  private stopWait() { clearInterval(this.elapsedT); this.sendId = ''; }
+  /** Cancel: stops the request now (the window is free at once; the server may still get it). */
+  cancelSend() { const id = this.sendId; if (!id) return; void this.backend.httpCancel(id).catch(() => {}); }
   readonly pretty = signal(true);
   /** The answer's body in plain black / white instead of colours (kept for this viewer). */
   readonly mono = signal(readMono());
@@ -1721,7 +1741,9 @@ export class ApiClient implements OnInit, OnDestroy {
   async send(download = false) {
     if (this.busy() || !this.draft().req.url.trim()) return;
     this.busy.set(true);
-    const r = this.sendReq();
+    this.sendId = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    this.startWait();
+    const r = { ...this.sendReq(), sendId: this.sendId };
     try {
       let res: HResponse;
       try {
@@ -1729,7 +1751,7 @@ export class ApiClient implements OnInit, OnDestroy {
       } catch (e) {
         if (!/production session/i.test(errText(e))) throw e;
         const ok = await this.ui.confirm(tr('Change a Production API?'), tr('{0} {1} with the Production session {2}.', r.request.method, r.request.url, this.path()), tr('Send'), true);
-        if (!ok) { this.busy.set(false); return; }
+        if (!ok) { this.stopWait(); this.busy.set(false); return; }
         res = await this.backend.httpSend({ ...r, confirmed: true });
       }
       this.res.set(res);
@@ -1750,6 +1772,7 @@ export class ApiClient implements OnInit, OnDestroy {
       this.res.set(null);
       this.ui.toast(errText(e), 'error');
     }
+    this.stopWait();
     this.busy.set(false);
   }
 
@@ -1758,7 +1781,26 @@ export class ApiClient implements OnInit, OnDestroy {
     this.consoleLog.update(l => [e, ...l].slice(0, 300));
   }
 
+  readonly codeDirty = signal(false);
+  async pasteCode() {
+    try { const t = await this.backend.clipboardGet(); if (!t?.trim()) { this.ui.toast(tr('The clipboard is empty'), 'error'); return; } this.code.set(t); await this.applyCurl(); } catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  /** After a paste into the box: use the command at once. */
+  onCodePaste() { setTimeout(() => { if (/^\s*curl\b/i.test(this.code())) void this.applyCurl(); else this.codeDirty.set(true); }); }
+  /** The cURL command in the Code tab becomes this request (it keeps its place in its collection). */
+  async applyCurl() {
+    try {
+      const r = withQuery(await this.backend.httpParseCurl(this.code()));
+      const d = this.draft().req;
+      this.setReq({ ...r, id: d.id, name: d.name || r.name, folder: d.folder, pathVars: pathNames(r.url).map(k => ({ key: k, value: d.pathVars?.find(p => p.key === k)?.value ?? '' })) });
+      this.codeDirty.set(false);
+      this.ui.toast(tr('cURL applied to the request'), 'success');
+      void this.loadCode();
+    } catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+
   async loadCode() {
+    this.codeDirty.set(false);
     try { this.code.set(await this.backend.httpCode(this.sendReq(), this.lang())); } catch (e) { this.code.set(errText(e)); }
   }
 
@@ -2209,6 +2251,7 @@ export class ApiClient implements OnInit, OnDestroy {
   }
 }
 
+function readOpened(): Set<string> { try { const l = JSON.parse(localStorage.getItem('tw.api.opened') || '[]'); return new Set(Array.isArray(l) ? l.filter(x => typeof x === 'string') : []); } catch { return new Set(); } }
 function readSecs(): Record<string, boolean> { try { return JSON.parse(localStorage.getItem('tw.api.secs') || '{}'); } catch { return {}; } }
 function readNum(k: string, d: number): number { try { const v = localStorage.getItem(k); return v === null || v === '' || isNaN(+v) ? d : +v; } catch { return d; } }
 function readMono(): boolean { try { return localStorage.getItem('tw.api.mono') === '1'; } catch { return false; } }

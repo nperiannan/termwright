@@ -4,6 +4,10 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- API Client: **Cancel**. While a request waits, Send becomes *Cancel* (and the empty answer shows a moving bar, the seconds waited and a Cancel button); a request to a device that does not answer no longer holds the window until the timeout. The request stops at once and the answer says *cancelled*.
+- API Client: the collections and folders you opened in the side panel stay open the next time you start Termwright.
+- API Client: the *Code → cURL* box can be edited, and **Paste cURL** (or pasting into the box) turns a cURL command into the open request - method, URL, headers and body - keeping its name and place in its collection; *Apply to request* uses an edited command.
+
 ## 0.47.0 (2026-11-29)
 
 A bigger **API Client** (response tools, tests written by the AI, a folding side panel, variables you can see and change on hover), **Fabric Engine switches in NetBench that take the model you pick** and ask before starting on a host without KVM, a **Session Manager that folds away** on wide tabs, **Reset to default settings** on the Welcome screen, and **Amber** and **Coral** folder colours.

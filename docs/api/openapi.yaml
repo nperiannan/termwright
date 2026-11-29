@@ -7117,6 +7117,9 @@ components:
                 confirmed:
                     description: 'Confirmed: the person agreed to a change on a production session.'
                     type: boolean
+                sendId:
+                    description: 'SendID: a name the window gives the send so that HTTPCancel can stop it ("" cannot be stopped).'
+                    type: string
             required:
                 - request
         HTTPSettings:

@@ -162,6 +162,8 @@ type HTTPSendRequest struct {
 	NoRedirects bool `json:"noRedirects,omitempty"`
 	// Confirmed: the person agreed to a change on a production session.
 	Confirmed bool `json:"confirmed,omitempty"`
+	// SendID: a name the window gives the send so that HTTPCancel can stop it ("" cannot be stopped).
+	SendID string `json:"sendId,omitempty"`
 }
 
 // HTTPDraftTest tries unsaved API session settings (the session editor's Test): GET url (default /).
@@ -306,7 +308,41 @@ func (a *App) httpTargetDraft(r HTTPSendRequest, draft *session.Session, typed s
 // HTTPSend sends a request (its pre-request script and tests run too). A change on a production session
 // needs Confirmed.
 func (a *App) HTTPSend(r HTTPSendRequest) (apiclient.Response, error) {
-	return a.httpSend(a.ctx, r)
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if r.SendID != "" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		httpSendsMu.Lock()
+		httpSends[r.SendID] = cancel
+		httpSendsMu.Unlock()
+		defer func() {
+			httpSendsMu.Lock()
+			delete(httpSends, r.SendID)
+			httpSendsMu.Unlock()
+			cancel()
+		}()
+	}
+	return a.httpSend(ctx, r)
+}
+
+// httpSends: the sends that can be stopped (by SendID).
+var (
+	httpSendsMu sync.Mutex
+	httpSends   = map[string]context.CancelFunc{}
+)
+
+// HTTPCancel stops a send made with that SendID (it answers with the error "cancelled"); false when it had finished.
+func (a *App) HTTPCancel(sendID string) bool {
+	httpSendsMu.Lock()
+	c, ok := httpSends[sendID]
+	httpSendsMu.Unlock()
+	if ok {
+		c()
+	}
+	return ok
 }
 
 func (a *App) httpSend(ctx context.Context, r HTTPSendRequest) (apiclient.Response, error) {
