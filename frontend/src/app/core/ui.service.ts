@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { ApplicationRef, Injectable, inject, signal } from '@angular/core';
 import { Backend, errText } from './backend';
 import { MovedDevice, Session, SessionNode, Settings, Snippet } from './models';
 
@@ -18,6 +18,9 @@ interface InputReq { title: string; label: string; value: string; secret?: boole
 @Injectable({ providedIn: 'root' })
 export class Ui {
   private backend = inject(Backend);
+  private appRef = inject(ApplicationRef);
+  /** Draw now: a right-click menu must be on screen in the same moment, not when the page next catches up. */
+  private drawNow() { try { this.appRef.tick(); } catch { /* drawn by the next pass */ } }
 
   readonly settings = signal<Settings | null>(null);
   /** True while saved passwords wait for the master password. */
@@ -181,6 +184,7 @@ export class Ui {
   showMenuAt(x: number, y: number, items: MenuItem[]) {
     const h = Math.min(items.reduce((a, i) => a + (i.separator ? 9 : 32), 12), window.innerHeight * 0.7);
     this.menu.set({ x: Math.min(x, window.innerWidth - 260), y: Math.max(0, Math.min(y, window.innerHeight - h)), items });
+    this.drawNow();
   }
 
   showMenu(ev: MouseEvent, items: MenuItem[]) {
@@ -189,6 +193,7 @@ export class Ui {
     const x = Math.min(ev.clientX, window.innerWidth - 220);
     const y = Math.min(ev.clientY, window.innerHeight - items.length * 28 - 12);
     this.menu.set({ x, y: Math.max(0, y), items });
+    this.drawNow();
   }
 
   open(d: DialogName) { this.dialog.set(d); }

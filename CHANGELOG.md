@@ -4,6 +4,7 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- API Client: typing in the URL box (and in other {{variable}} boxes) is drawn the moment you type, and a right-click menu is drawn the moment you click, instead of waiting for the page to catch up (the text could show seconds late, or not at all in a screenshot).
 - API Client: **Cancel**. While a request waits, Send becomes *Cancel* (and the empty answer shows a moving bar, the seconds waited and a Cancel button); a request to a device that does not answer no longer holds the window until the timeout. The request stops at once and the answer says *cancelled*.
 - API Client: the collections and folders you opened in the side panel stay open the next time you start Termwright.
 - API Client: the *Code → cURL* box can be edited, and **Paste cURL** (or pasting into the box) turns a cURL command into the open request - method, URL, headers and body - keeping its name and place in its collection; *Apply to request* uses an edited command.
