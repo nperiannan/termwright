@@ -407,9 +407,10 @@ export class App implements OnInit {
       document.documentElement.classList.toggle('glacier', glacier);
       const fin = this.settings()?.iconFinish ?? '';
       glacierIcons.set(fin === 'glacier' || (fin === '' && glacier));
-      const fc = (this.settings()?.folderColors || 'soft') as FolderScheme;
+      const fcs = ['soft', 'vivid', 'amber', 'coral'] as const; // an earlier choice that is gone (steel blue) shows as soft
+      const fc: FolderScheme = fcs.find(k => k === this.settings()?.folderColors) ?? 'soft';
       folderScheme.set(fc);
-      for (const k of ['soft', 'vivid', 'steel']) document.documentElement.classList.toggle('fc-' + k, k === fc);
+      for (const k of fcs) document.documentElement.classList.toggle('fc-' + k, k === fc);
       this.ui.lightUi.set(light);
       const root = document.documentElement.style;
       root.setProperty('--ui-font', uiFontStack(this.settings()?.uiFont));

@@ -1974,7 +1974,7 @@ Notes:
 
 ## 13. Global Options reference
 
-Global Options is called **Settings** (⚙ in the title bar). The General page starts with **Appearance** - theme previews, Icons (Tiles / Glyphs), **Folder colours** (*Soft* - the default, *Vivid* or *Steel blue*: the folders by level and the PROD / LAB tags), Start page buttons, interface font and text size - then **Behaviour** (each switch with a short explanation: confirm before closing, confirm multi-line paste, remember typed commands, **save Quick Connect sessions**, reopen the tabs that were open, show the Session Manager, Button Bar and Command Window) and **Folders and files**. Changes apply when you press *Save*.
+Global Options is called **Settings** (⚙ in the title bar). The General page starts with **Appearance** - theme previews, Icons (Tiles / Glyphs), **Folder colours** (*Soft* - the default, *Vivid*, *Amber* or *Coral*: the folders by level and the PROD / LAB tags), Start page buttons, interface font and text size - then **Behaviour** (each switch with a short explanation: confirm before closing, confirm multi-line paste, remember typed commands, **save Quick Connect sessions**, reopen the tabs that were open, show the Session Manager, Button Bar and Command Window) and **Folders and files**. Changes apply when you press *Save*.
 
 ### Keep the computer awake
 

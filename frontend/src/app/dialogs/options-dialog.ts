@@ -115,8 +115,8 @@ const PAGE_NAMES: Record<Page, string> = { general: 'General', folders: 'Files &
                 <div class="pair">
                 <div class="f"><label>Folder colours</label>
                 <div>
-                  <div class="seg w3"><button type="button" [class.on]="!s.folderColors" (click)="s.folderColors = ''">Soft</button><button type="button" [class.on]="s.folderColors === 'vivid'" (click)="s.folderColors = 'vivid'">Vivid</button><button type="button" [class.on]="s.folderColors === 'steel'" (click)="s.folderColors = 'steel'">Steel blue</button></div>
-                  <div class="hint">Folders by level, and the environment tags (PROD, LAB…): soft tones with tinted tags, bright colours with solid tags, or blue-grey with outlined tags.</div>
+                  <div class="seg w3"><button type="button" [class.on]="!s.folderColors" (click)="s.folderColors = ''">Soft</button><button type="button" [class.on]="s.folderColors === 'vivid'" (click)="s.folderColors = 'vivid'">Vivid</button><button type="button" [class.on]="s.folderColors === 'amber'" (click)="s.folderColors = 'amber'">Amber</button><button type="button" [class.on]="s.folderColors === 'coral'" (click)="s.folderColors = 'coral'">Coral</button></div>
+                  <div class="hint">Folders by level, and the environment tags (PROD, LAB…): soft tones, bright colours with solid tags, or all amber or all coral (tinted tags).</div>
                 </div></div>
                 <div class="f"><label>Session properties</label>
                 <div>

@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- Folder colours: four choices - *Soft* (the default), *Vivid*, *Amber* and *Coral* (all folders in amber or coral tones, tinted environment tags); *Steel blue* is gone (an install that had it shows Soft), and the Session Manager's folder glass is amber instead of blue. Settings → General → Appearance and the Welcome screen.
+
 - Layout: a new install starts with the Session Manager hidden (its Sessions strip opens it) and a plain start page - the Favourites and Recent cards are off until turned on. Options → Appearance (and the Welcome screen) has *Show the Session Manager*, *Fold it away on NetBench, API, Syslog and SNMP tabs* and *Show the Favourites and Recent cards*. The fold is smooth, only ever hides a Session Manager that was shown, never shows a hidden one, brings it back on any other tab, and the Sessions strip opens it for as long as you stay on those tabs. Existing installs keep their Session Manager setting; the cards are off for everyone until turned on.
 
 - NetBench, Fabric Engine / VOSS digital twin: a persona can write a second file with the first (*extra* in the image profile: its own template, and the folder its filesystem is mounted on). The image keeps its own copy of the identity in /boot/flash/net.conf and, when that exists, never reads __vm_config.yaml, so a switch picked as 5520-48T still started as 5520-24T; the pack now writes that file too, and Back to Day 0 writes both into the new disk.
