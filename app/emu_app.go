@@ -3009,6 +3009,7 @@ func (a *App) emuStart(host string, ids []string) {
 		_, _ = a.emuRun(host, prep, 5*time.Minute)
 		// six at a time (each runs a small libguestfs VM on the host): 34 copies no longer wait minutes for one another
 		outs, errs := make([]string, len(writes)), make([]error, len(writes))
+		xinfo := make([][]string, len(writes)) // where the persona's other files went
 		var wg sync.WaitGroup
 		sem := make(chan struct{}, 6)
 		for i, w := range writes {
@@ -3018,6 +3019,20 @@ func (a *App) emuStart(host string, ids []string) {
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				outs[i], errs[i] = a.emuRun(host, w.script, 5*time.Minute)
+				for _, xs := range w.extra { // the persona's other files, once the first is in: a failure shows instead of its "ok"
+					if errs[i] != nil || !strings.HasPrefix(lastLine(outs[i]), "ok ") {
+						break
+					}
+					xo, xe := a.emuRun(host, xs, 5*time.Minute)
+					switch {
+					case xe != nil:
+						errs[i] = xe
+					case !strings.HasPrefix(lastLine(xo), "ok "):
+						outs[i] = "fail (second persona file) " + strings.TrimPrefix(lastLine(xo), "fail ")
+					default:
+						xinfo[i] = append(xinfo[i], strings.TrimPrefix(lastLine(xo), "ok "))
+					}
+				}
 			}()
 		}
 		wg.Wait()
@@ -3042,6 +3057,9 @@ func (a *App) emuStart(host string, ids []string) {
 					emuPersonaAt[w.v.Image] = f[1] + " " + at + " " + how
 				}
 				emuEv(w.v.ID, "ok", "persona "+emuLab.pinfo[w.v.ID]+", read back")
+				for _, x := range xinfo[i] {
+					emuEv(w.v.ID, "ok", "persona's other file written to "+x+", read back")
+				}
 				delete(emuLab.personaTried, w.v.ID)
 				delete(emuLab.perr, w.v.ID)
 			case strings.Contains(out, "no filesystem") && !emuLab.personaTried[w.v.ID]:
