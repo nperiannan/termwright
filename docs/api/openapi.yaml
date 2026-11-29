@@ -5825,6 +5825,13 @@ components:
                 serialSim:
                     description: 'the image takes only SIMxxxx-xxxx: any serial becomes that, from its last 8 letters and digits'
                     type: boolean
+                extra:
+                    description: more files written with it (an image that keeps its own copy of the identity elsewhere)
+                    type:
+                        - array
+                        - "null"
+                    items:
+                        $ref: '#/components/schemas/EmuPersonaFile'
             required:
                 - name
                 - file
@@ -5835,6 +5842,29 @@ components:
                 - modules
                 - osName
                 - check
+        EmuPersonaFile:
+            type: object
+            properties:
+                file:
+                    description: its path in the VM (/boot/flash/net.conf)
+                    type: string
+                mount:
+                    description: 'where its filesystem is mounted in the VM (/boot): the file goes at File''s place under it'
+                    type: string
+                template:
+                    description: Go text/template over PersonaData
+                    type: string
+                fsHas:
+                    description: names at the top of that filesystem, which pick it
+                    type:
+                        - array
+                        - "null"
+                    items:
+                        type: string
+            required:
+                - file
+                - mount
+                - template
         EmuPersonaModel:
             type: object
             properties:
@@ -6838,6 +6868,11 @@ components:
                 timing:
                     $ref: '#/components/schemas/HTTPTiming'
                     description: Timing per phase.
+                net:
+                    description: 'Net: where it went and how it was secured (nil when nothing was connected).'
+                    anyOf:
+                        - $ref: '#/components/schemas/NetInfo'
+                        - type: "null"
                 method:
                     description: Method sent.
                     type: string
@@ -7499,6 +7534,9 @@ components:
                         type: string
                 tcgCpu:
                     type: string
+                needsKvm:
+                    description: 'the image does not boot without /dev/kvm (the pack says so): starting it on a host without asks first'
+                    type: boolean
                 facts:
                     description: CLI commands that read the switch's software version and serial number after it booted
                     type:
@@ -8027,6 +8065,30 @@ components:
                 - prio
                 - dscp
                 - "n"
+        NetInfo:
+            type: object
+            properties:
+                remote:
+                    description: the server's address and port
+                    type: string
+                local:
+                    description: this computer's address and port
+                    type: string
+                reused:
+                    description: an open connection was used again
+                    type: boolean
+                tls:
+                    description: '"TLS 1.3"'
+                    type: string
+                cipher:
+                    type: string
+                certSubject:
+                    type: string
+                certIssuer:
+                    type: string
+                certExpires:
+                    description: RFC 3339
+                    type: string
         PortResult:
             type: object
             properties:

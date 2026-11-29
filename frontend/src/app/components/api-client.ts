@@ -1,7 +1,12 @@
-import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { VarHover } from '../core/var-hover.service';
+import { ApiContext } from '../core/api-context.service';
+import { AIChat } from '../core/ai-chat.service';
+import type { MenuItem } from '../core/ui.service';
 import { FormsModule } from '@angular/forms';
 import { Backend, errText } from '../core/backend';
-import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
+import { APIMonitorState, HGrpcMethod, HGrpcSpec, HWsEvent, HWsMessage, HMockInfo, HCollection, HEnv, HHistoryItem, HHostCookies, HKV, HRequest, HResponse, HLoadStats, HSpec, HSpecView, HSpecTag, HRunResult, HRunStep, HSendRequest, HSettings, HVar, Session, SessionNode } from '../core/models';
 import { TabView } from '../core/tabs.service';
 import { Ui } from '../core/ui.service';
 import { tr } from '../core/i18n';
@@ -48,19 +53,19 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
 /** The API client: requests with an API session's base URL, login and variables; collections, history, tests, runner, import, code. */
 @Component({
   selector: 'app-api-client',
-  imports: [FormsModule, SessionSelect, Combo, CodeArea, VarInput, ApiAuth],
+  imports: [FormsModule, NgTemplateOutlet, SessionSelect, Combo, CodeArea, VarInput, ApiAuth],
   template: `
-  <div class="ac" [class.withvars]="varsOpen()">
+  <div class="ac" [class.withvars]="varsOpen()" [style.--sw.px]="sideW()">
     <div class="side">
-      <div class="card colls">
-        <div class="ch"><b>Collections</b><span class="sp"></span>
-          <a class="lk" (click)="importOpen.set(true)" title="Postman collection, OpenAPI / Swagger document or cURL">Import</a>
-          <a class="lk" (click)="newCollection()">+ New</a></div>
-        <input class="q" [(ngModel)]="filter" placeholder="Filter requests" spellcheck="false" />
-        <div class="tl">
-          @for (c of colls(); track c.id) {
+      <div class="grip" (mousedown)="gripDown($event)" (dblclick)="setSideW(270)" title="Drag to change the width (double-click: back to the usual)" role="separator" aria-orientation="vertical"></div>
+      <div class="card nav">
+        <input class="q" [(ngModel)]="filter" placeholder="Filter collections, environments, history" spellcheck="false" aria-label="Filter" />
+        <div class="navl">
+        <div class="sec" (click)="toggleSec('c')"><span class="tw" [class.open]="secOpen('c')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Collections</b><span class="n">{{ colls().length }}</span><span class="sp"></span><a class="lk" (click)="importOpen.set(true); $event.stopPropagation()" title="Postman collection, OpenAPI / Swagger document or cURL">Import</a><a class="lk" (click)="newCollection(); $event.stopPropagation()">+ New</a></div>
+        @if (secOpen('c')) {
+          @for (c of collsShown(); track c.id) {
             <div class="cn" (click)="toggle('c:' + c.id)" (contextmenu)="collMenu($event, c)">
-              <span class="tw">{{ isOpen('c:' + c.id) ? '▾' : '▸' }}</span>
+              <span class="tw" [class.open]="isOpen('c:' + c.id)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span>
               @if (renaming() === 'c:' + c.id) { <input class="ren" [(ngModel)]="renameText" (keydown.enter)="renameColl(c)" (blur)="renameColl(c)" (click)="$event.stopPropagation()" /> }
               @else { <span class="nm" translate="no">{{ c.name }}</span> }
               <span class="ct">{{ c.requests.length }}</span>
@@ -69,26 +74,50 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             @if (isOpen('c:' + c.id)) {
               @for (r of rows(c); track $index) {
                 @if (r.kind === 'folder') {
-                  <div class="fn" [style.padding-left.px]="18 + r.depth * 12" (click)="toggle('f:' + c.id + ':' + r.folder)" translate="no"><span class="tw">{{ r.open ? '▾' : '▸' }}</span>{{ r.name }}</div>
+                  <div class="fn" [style.padding-left.px]="18 + r.depth * 12" (click)="toggle('f:' + c.id + ':' + r.folder)" translate="no"><span class="tw" [class.open]="r.open"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><span class="nm">{{ r.name }}</span><a class="more" (click)="folderMenu($event, c, r.folder!); $event.stopPropagation()" title="More">⋯</a></div>
                 } @else {
                   <div class="rn" [class.on]="draft().coll === c.id && draft().id === r.req!.id" [style.padding-left.px]="18 + r.depth * 12" (click)="openReq(c, r.req!)" (contextmenu)="reqMenu($event, c, r.req!)">
                     <span class="m" [class]="'m ' + r.req!.method">{{ r.req!.method === 'DELETE' ? 'DEL' : r.req!.method }}</span>
                     @if (renaming() === 'r:' + c.id + ':' + r.req!.id) { <input class="ren" [(ngModel)]="renameText" (keydown.enter)="renameReq(c, r.req!)" (blur)="renameReq(c, r.req!)" (click)="$event.stopPropagation()" /> }
                     @else { <span class="nm" translate="no">{{ r.req!.name || r.req!.url }}</span> }
+                    <a class="more" (click)="reqMenu($event, c, r.req!); $event.stopPropagation()" title="More">⋯</a>
                   </div>
                 }
               }
             }
           } @empty { <div class="mut pad">No collections yet. Import a Postman collection or an OpenAPI document, or send a request and Save it.</div> }
-        </div>
-      </div>
-      @if (monitors().length || mocks().length) {
-        <div class="card mons">
-          <div class="ch"><b>Mocks &amp; Monitors</b><span class="sp"></span><a class="lk" (click)="loadExtras()">Refresh</a></div>
-          <div class="tl">
+        }
+        <div class="sec" (click)="toggleSec('e')"><span class="tw" [class.open]="secOpen('e')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Environments</b><span class="n">{{ envList().length }}</span><span class="sp"></span><a class="lk" (click)="importEnvFile(); $event.stopPropagation()" title="A Postman environment (JSON)">Import</a><a class="lk" (click)="newEnvView(); $event.stopPropagation()">+ New</a></div>
+        @if (secOpen('e')) {
+          @for (e of envsShown(); track e.id) {
+            <div class="rn ei2" [class.on]="viewOn() && view()?.kind === 'env' && view()?.id === e.id" (click)="openEnvView(e)" (contextmenu)="envItemMenu($event, e)" translate="no">
+              <svg class="eic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" /></svg>
+              <span class="nm">{{ e.id === 'globals' ? 'Globals' : e.name }}</span>
+              @if (e.id !== 'globals' && e.id === envId()) { <span class="act">active</span> }
+              <a class="more" (click)="envItemMenu($event, e); $event.stopPropagation()" title="More">⋯</a></div>
+          } @empty { <div class="mut pad">No environments yet.</div> }
+        }
+        @if (specs().length) {
+        <div class="sec" (click)="toggleSec('s')"><span class="tw" [class.open]="secOpen('s')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>APIs / Specs</b><span class="n">{{ specs().length }}</span><span class="sp"></span><a class="lk" (click)="importOpen.set(true); $event.stopPropagation()" title="An OpenAPI 3 or Swagger 2 document">Import</a></div>
+        @if (secOpen('s')) {
+          @for (sp of specsShown(); track sp.id) {
+            <div class="rn" [class.on]="viewOn() && view()?.kind === 'spec' && view()?.id === sp.id" (click)="openSpecView(sp.id)" (contextmenu)="specMenu($event, sp)" translate="no" [title]="sp.kind + (sp.version ? ' · version ' + sp.version : '') + ' · ' + sp.operations + ' operations'">
+              <span class="m SPEC">API</span><span class="nm">{{ sp.name }}</span><span class="ct">{{ sp.operations }}</span>
+              <a class="more" (click)="specMenu($event, sp); $event.stopPropagation()" title="More">⋯</a></div>
+          }
+        }
+        }
+        @if (mocks().length) {
+        <div class="sec" (click)="toggleSec('k')"><span class="tw" [class.open]="secOpen('k')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Mock Servers</b><span class="n">{{ mocks().length }}</span><span class="sp"></span></div>
+        @if (secOpen('k')) {
             @for (m of mocks(); track m.collection) {
               <div class="rn" [title]="'Answers with the saved examples of ' + m.name"><span class="m MOCK">MOCK</span><span class="nm">{{ m.name }}<span class="mut"> :{{ m.port }} · {{ m.hits }} answered</span></span><a class="more" (click)="mockMenu($event, m); $event.stopPropagation()">⋯</a></div>
             }
+        }
+        }
+        @if (monitors().length) {
+        <div class="sec" (click)="toggleSec('n')"><span class="tw" [class.open]="secOpen('n')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>Monitors</b><span class="n">{{ monitors().length }}</span><span class="sp"></span><a class="lk" (click)="loadExtras(); $event.stopPropagation()">Refresh</a></div>
+        @if (secOpen('n')) {
             @for (m of monitors(); track m.id) {
               <div class="rn" (contextmenu)="monMenu($event, m)" [title]="m.error || (m.lastRun ? 'Last run ' + m.lastRun.slice(11, 16) + ': ' + m.passed + ' passed, ' + m.failed + ' failed' : 'Not run yet')">
                 <span class="mdot" [class.ok]="m.lastRun && !m.failed && !m.error" [class.bad]="m.failed || m.error" [class.off]="!m.enabled"></span>
@@ -96,16 +125,15 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 <span class="hist">@for (h of (m.history ?? []).slice(-12); track $index) { <i [class.bad]="!h"></i> }</span>
                 <a class="more" (click)="monMenu($event, m); $event.stopPropagation()">⋯</a></div>
             }
-          </div>
-        </div>
-      }
-      <div class="card hist">
-        <div class="ch"><b>History</b><span class="sp"></span>@if (history().length) { <a class="lk" (click)="clearHistory()">Clear</a> }</div>
-        <div class="tl">
-          @for (h of history().slice(0, 60); track $index) {
-            <div class="rn" (click)="openHist(h)" [title]="h.url"><span [class]="'m ' + h.request.method">{{ h.request.method === 'DELETE' ? 'DEL' : h.request.method }}</span>
+        }
+        }
+        <div class="sec" (click)="toggleSec('h')"><span class="tw" [class.open]="secOpen('h')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span><b>History</b><span class="n">{{ history().length }}</span><span class="sp"></span>@if (secOpen('h') && history().length) { <a class="lk" (click)="clearHistory(); $event.stopPropagation()">Clear</a> }</div>
+        @if (secOpen('h')) {
+          @for (h of histShown(); track $index) {
+            <div class="rn" (click)="openHist(h)" (contextmenu)="histMenu($event, h)" [title]="h.url + ' (right-click: Save to a Collection…)'"><span [class]="'m ' + h.request.method">{{ h.request.method === 'DELETE' ? 'DEL' : h.request.method }}</span>
               <span class="nm" translate="no">{{ shortUrl(h.url || h.request.url) }}</span><span class="st" [class.bad]="!h.status || h.status >= 400">{{ h.status || '✕' }}</span></div>
           } @empty { <div class="mut pad">Requests you send appear here.</div> }
+        }
         </div>
       </div>
     </div>
@@ -114,20 +142,75 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       <div class="rtabs" role="tablist">
         @for (t of openTabs(); track t.key; let i = $index) {
           @let d = i === active() ? draft() : t;
-          <div class="rt" role="tab" [class.on]="i === active()" [attr.aria-selected]="i === active()" (click)="switchTab(i)" (auxclick)="$event.button === 1 && closeTab(i, $event)" [title]="d.req.url">
+          <div class="rt" role="tab" [class.on]="i === active() && !viewOn()" [attr.aria-selected]="i === active() && !viewOn()" (click)="switchTab(i); viewOn.set(false)" (auxclick)="$event.button === 1 && closeTab(i, $event)" [title]="d.req.url">
             <span [class]="'m ' + d.req.method">{{ d.req.method === 'DELETE' ? 'DEL' : d.req.method }}</span>
             <span class="nm" translate="no">{{ tabTitle(d.req) || 'Untitled Request' }}</span>
             @if (d.dirty) { <span class="dot" title="Not saved"></span> }
             <a class="cx" (click)="closeTab(i, $event)" title="Close">✕</a>
           </div>
         }
-        <a class="nt" (click)="newTab()" title="New request">+</a>
+        @if (view(); as vw) {
+          <div class="rt vt" role="tab" [class.on]="viewOn()" [attr.aria-selected]="viewOn()" (click)="viewOn.set(true)" (auxclick)="$event.button === 1 && closeView($event)" [title]="vw.kind === 'env' ? 'Environment' : 'API specification'">
+            @if (vw.kind === 'env') { <svg class="eic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" /></svg> } @else { <span class="m SPEC">API</span> }
+            <span class="nm" translate="no">{{ vw.name }}</span>
+            @if (vw.kind === 'env' && envDirty()) { <span class="dot" title="Not saved"></span> }
+            @if (vw.kind === 'spec' && specDirty()) { <span class="dot" title="Not saved"></span> }
+            <a class="cx" (click)="closeView($event)" title="Close">✕</a>
+          </div>
+        }
+        <a class="nt" (click)="newTab(); viewOn.set(false)" title="New request">+</a>
         <span class="sp"></span>
         <button type="button" class="envb" (click)="envMenu($event)" [class.on]="!!envId()" title="Environment: its variables win over the session's">
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
           <span translate="no">{{ envName() || 'No Environment' }}</span><span class="cv">▾</span></button>
         <button type="button" class="ib" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in this request and where their values come from">{{ '{ }' }}</button>
       </div>
+      @if (viewOn() && view(); as vw) {
+      <div class="card vpanel">
+        @if (vw.kind === 'env') {
+          @if (envEdit(); as e) {
+            <div class="vh">
+              <svg class="eic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" /></svg>
+              <input class="vname" [(ngModel)]="e.name" [disabled]="e.id === 'globals'" placeholder="Environment name" aria-label="Environment name" />
+              <span class="mut">{{ e.id === 'globals' ? 'used by every request' : e.id === envId() ? 'the active environment' : 'environment' }} · {{ e.vars.length }} variables</span>
+              <span class="sp"></span>
+              @if (e.id && e.id !== 'globals') { @if (e.id === envId()) { <button type="button" (click)="useEnv('')">Stop Using</button> } @else { <button type="button" (click)="useEnv(e.id)">Use This Environment</button> } }
+              @if (e.id) { <button type="button" (click)="exportEnv(e.id)">Export…</button> }
+              <button type="button" class="pri" (click)="saveEnv()" [disabled]="!envDirty()">Save</button>
+              @if (e.id) { <button type="button" class="ib" (click)="envItemMenu($event, e)" title="More">⋯</button> }
+            </div>
+            <div class="vbody">
+              <ng-container *ngTemplateOutlet="envTable; context: { $implicit: e }" />
+              <div class="mut sm">Secret values are kept in the computer's credential store and never shown again. Values win in this order: local › environment › session › collection › globals.</div>
+            </div>
+          } @else { <div class="mut pad">Loading…</div> }
+        } @else {
+          @if (specView(); as sv) {
+            <div class="vh">
+              <span class="m SPEC big">API</span><b class="vtitle" translate="no">{{ sv.spec.name }}</b>
+              <span class="mut">{{ sv.spec.kind }}@if (sv.spec.version) { · version {{ sv.spec.version }} } · {{ sv.ops.length }} operations @if (sv.spec.collection) { · collection <a class="lk" (click)="revealColl(sv.spec.collection)">{{ collName(sv.spec.collection) }}</a> }</span>
+              <span class="sp"></span>
+              <button type="button" (click)="syncSpec(sv.spec.id)" [title]="sv.spec.collection ? 'Add the operations the collection does not have yet (the requests already there keep their changes)' : 'Make a collection from this document'">{{ sv.spec.collection ? 'Update Collection' : 'Make a Collection' }}</button>
+              <button type="button" class="rb ai" (click)="openFlow(sv.spec)" title="The AI writes a test collection from this document: create, retrieve, list, update and delete for each group, with the ids passed from step to step, and negative checks"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>Generate Tests</span></button>
+              <button type="button" (click)="exportSpec(sv.spec.id)">Export…</button>
+              @if (specTab() === 'def') { <button type="button" class="pri" (click)="saveSpec()" [disabled]="!specDirty()">Save</button> }
+              <button type="button" class="ib" (click)="specMenu($event, sv.spec)" title="More">⋯</button>
+            </div>
+            <div class="tabs"><a [class.on]="specTab() === 'ops'" (click)="specTab.set('ops')">Operations <i>{{ sv.ops.length }}</i></a><a [class.on]="specTab() === 'def'" (click)="specTab.set('def')">Definition</a></div>
+            @if (sv.err) { <div class="err">{{ sv.err }}</div> }
+            <div class="vbody">
+              @if (specTab() === 'ops') {
+                <table class="kv ops"><thead><tr><th>Method</th><th>Path</th><th>Name</th><th>Folder</th></tr></thead><tbody>
+                  @for (o of sv.ops; track $index) { <tr><td><span [class]="'m ' + o.method">{{ o.method === 'DELETE' ? 'DEL' : o.method }}</span></td><td class="mono" translate="no">{{ o.path }}</td><td>{{ o.name }}</td><td class="mut">{{ o.folder }}</td></tr> }
+                </tbody></table>
+              } @else {
+                <app-code-area class="ce spec" [value]="specText()" [lang]="sv.spec.format === 'json' ? 'json' : ''" (valueChange)="specText.set($event)" [minHeight]="300" label="Definition" />
+              }
+            </div>
+          } @else { <div class="mut pad">Loading…</div> }
+        }
+      </div>
+      } @else {
       <div class="crumb">
         @if (draft().coll) { <span class="cc" translate="no">{{ collName(draft().coll) }}{{ draft().req.folder ? ' / ' + draft().req.folder : '' }} /</span> }
         <input class="rn0" [ngModel]="draft().req.name" (ngModelChange)="setReq({ name: $event })" placeholder="Untitled Request" spellcheck="false" translate="no" aria-label="Request name" />
@@ -140,7 +223,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       </div>
       <div class="bar">
         <app-combo class="meth" [class]="'meth m-' + draft().req.method" [value]="draft().req.method" (valueChange)="setMethod($event)" [options]="methodOpts" placeholder="GET" emptyText="Type a new method" name="method" label="Method" />
-        <app-var-input class="url" [value]="draft().req.url" (valueChange)="kind() === 'grpc' ? setReq({ url: $event }) : setUrl($event)" (enter)="primary()" [known]="known()" [placeholder]="urlHint()" label="URL" />
+        <app-var-input class="url" [value]="draft().req.url" (valueChange)="kind() === 'grpc' ? setReq({ url: $event }) : setUrl($event)" (enter)="primary()" [known]="known()" [placeholder]="urlHint()" label="URL" [pathVars]="kind() === 'grpc' ? null : (draft().req.pathVars ?? [])" (pathVar)="setPathVar($event.key, $event.value)" />
         @if (kind() === 'http') {
           <div class="split-btn send"><button type="button" class="pri" (click)="send()" [disabled]="busy() || !draft().req.url.trim()">{{ busy() ? 'Sending…' : 'Send' }}</button><button type="button" class="pri dd" (click)="sendMenu($event)" [disabled]="busy() || !draft().req.url.trim()" title="Send and Download">▾</button></div>
         } @else {
@@ -172,7 +255,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         }
         @if (unresolved().length) { <span class="chip bad" translate="no">No value: {{ unresolved().join(', ') }}</span> }
       </div>
-      <div class="split">
+      <div class="split" #split [style.grid-template-rows]="reqH() ? 'minmax(90px, ' + reqH() + 'px) minmax(90px, 1fr)' : null">
         <div class="card req">
           <div class="tabs">
             @for (t of reqTabsNow(); track t.k) { <a [class.on]="reqTab() === t.k" (click)="reqTab.set(t.k); t.k === 'code' && loadCode()">{{ t.l }}@if (count(t.k); as n) { <i>{{ n }}</i> }@if (dot(t.k)) { <b class="gd"></b> }</a> }
@@ -197,7 +280,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   <table class="kv"><thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead><tbody>
                     @for (p of draft().req.params ?? []; track $index) {
                       <tr><td><input type="checkbox" [ngModel]="!p.off" (ngModelChange)="p.off = !$event; urlFromParams()" /></td>
-                        <td><input [(ngModel)]="p.key" (ngModelChange)="urlFromParams()" spellcheck="false" placeholder="Key" /></td><td><input [(ngModel)]="p.value" (ngModelChange)="urlFromParams()" spellcheck="false" placeholder="Value" /></td>
+                        <td><input [(ngModel)]="p.key" (ngModelChange)="urlFromParams()" spellcheck="false" placeholder="Key" /></td><td><app-var-input class="kvv" [value]="p.value" (valueChange)="p.value = $event; urlFromParams()" [known]="known()" placeholder="Value" /></td>
                         <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x" (click)="del(draft().req.params!, $index); urlFromParams()">✕</a></td></tr>
                     }
                   </tbody></table>
@@ -207,7 +290,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   <div class="sh"><b>Path Variables</b><span class="mut">the :name parts of the URL</span></div>
                   <table class="kv"><thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead><tbody>
                     @for (p of draft().req.pathVars!; track p.key) {
-                      <tr><td></td><td class="ro" translate="no">{{ p.key }}</td><td><input [(ngModel)]="p.value" (ngModelChange)="touch()" spellcheck="false" placeholder="Value" /></td>
+                      <tr><td></td><td class="ro" translate="no">{{ p.key }}</td><td><app-var-input class="kvv" [value]="p.value" (valueChange)="p.value = $event; touch()" [known]="known()" placeholder="Value" /></td>
                         <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td></td></tr>
                     }
                   </tbody></table>
@@ -285,7 +368,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                     <div class="gq"><div><div class="sub0">Query</div><app-code-area class="ce" [value]="draft().req.body!.raw ?? ''" (valueChange)="setBody({ raw: $event })" placeholder="query { … }" /></div>
                       <div><div class="sub0">GraphQL Variables</div><app-code-area class="ce" [value]="draft().req.body!.graphqlVars ?? ''" (valueChange)="setBody({ graphqlVars: $event })" placeholder="{ }" /></div></div>
                   }
-                  @default { <app-code-area class="ce pad3" [value]="draft().req.body?.raw ?? ''" (valueChange)="setBody({ raw: $event })" [minHeight]="140" /> }
+                  @default { <app-code-area class="ce pad3" [value]="draft().req.body?.raw ?? ''" [lang]="draft().req.body?.mode ?? ''" [menuExtra]="textMenu" (valueChange)="setBody({ raw: $event })" [minHeight]="140" /> }
                 }
                 }
               }
@@ -349,6 +432,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             }
           </div>
         </div>
+        <div class="vgrip" (mousedown)="vgripDown($event, split)" (dblclick)="setReqH(0)" title="Drag to share the height between request and response (double-click: back to the usual)" role="separator" aria-orientation="horizontal"></div>
         <div class="card res">
           @if (kind() === 'ws') {
           <div class="tabs">
@@ -369,13 +453,15 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             } @empty { <div class="empty">{{ wsLog().length ? 'No message matches the filter.' : 'Connect to open the WebSocket. Messages sent and received appear here.' }}</div> }
           </div>
           } @else {
-          <div class="tabs">
+          <div class="tabs rbar">
             <b class="rh">Response</b>
             @for (t of resTabsNow(); track t.k) { <a [class.on]="resTab() === t.k" (click)="resTab.set(t.k)">{{ t.l }}@if (resCount(t.k); as n) { <i [class.bad]="t.k === 'tests' && failed() > 0">{{ n }}</i> }</a> }
             <span class="sp"></span>
             @if (res(); as r) {
-              @if (r.status) { <span class="pill" [class.ok]="r.status < 300" [class.wn]="r.status >= 300 && r.status < 400" [class.bad]="r.status >= 400">{{ r.statusText }}</span> }
-              <span class="mut">{{ r.ms }} ms · {{ size(r.size) }}</span>
+              <span class="rmeta">
+                @if (r.status) { <span class="stat" [class.ok]="r.status < 300" [class.wn]="r.status >= 300 && r.status < 400" [class.bad]="r.status >= 400" [title]="r.statusText">{{ r.statusText }}</span><span class="sep">•</span> }
+                <span title="Time">{{ r.ms }} ms</span><span class="sep">•</span><span title="Size">{{ size(r.size) }}</span>
+              </span>
               @if (resTab() === 'body') {
                 <button type="button" class="mono-btn" [class.on]="mono()" (click)="toggleMono()" [attr.aria-pressed]="mono()"
                   [title]="mono() ? 'Monochrome on: plain black text (light theme) or white (dark theme). Click for colours.' : 'Monochrome: show the body in plain black (light theme) or white (dark theme) instead of colours'">
@@ -383,18 +469,61 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 </button>
                 <select class="fs pretty" [ngModel]="pretty() ? 'p' : 'r'" (ngModelChange)="pretty.set($event === 'p')"><option value="p">Pretty</option><option value="r">Raw</option></select>
               }
-              <button type="button" class="ib" (click)="resMenu($event)" title="More">⋯</button>
+              <span class="rtools">
+              <button type="button" class="rb" [class.on]="netOpen()" (click)="netOpen.set(!netOpen()); loadOpen.set(false)" title="Network: the addresses, TLS and certificate, and the time of each step"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 22h8v-7h-3v-4h-5V9h3V2H8v7h3v2H6v4H3v7h8v-7H8v-2h8v2h-3z" /></svg><span>Network</span></button>
+              <button type="button" class="rb" [class.on]="loadOpen()" (click)="loadOpen.set(!loadOpen()); netOpen.set(false)" title="Load test: send this request many times and see the latency"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z" /></svg><span>Load test</span></button>
+              <button type="button" class="rb" (click)="saveResMenu($event)" title="Save the response"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" /></svg><span>Save Response</span><svg class="mc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z" /></svg></button>
+              <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()" title="The AI writes tests for this request from its last response and puts them in its Tests script"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>{{ genBusy() ? 'Writing tests…' : 'Generate Tests' }}</span></button>
+              <button type="button" class="rb icon" (click)="resMenu($event)" title="More" aria-label="More"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg></button>
+              </span>
             }
           </div>
           <div class="body">
+            @if (netOpen() && res(); as r) {
+              <div class="npw"><div class="npop" role="dialog" aria-label="Network">
+                <div class="nh"><b>Network</b><span class="sp"></span><button type="button" class="ib" (click)="netOpen.set(false)" aria-label="Close">✕</button></div>
+                <table class="kv">
+                  <tr><td>Remote address</td><td>{{ r.net?.remote || '—' }}</td></tr>
+                  <tr><td>Local address</td><td>{{ r.net?.local || '—' }}@if (r.net?.reused) { <span class="mut"> (connection reused)</span> }</td></tr>
+                  <tr><td>Protocol</td><td>{{ r.proto || '—' }}</td></tr>
+                  @if (r.net?.tls) {
+                    <tr><td>TLS</td><td>{{ r.net?.tls }} · {{ r.net?.cipher }}</td></tr>
+                    <tr><td>Certificate</td><td>{{ r.net?.certSubject || '—' }} <span class="mut">issued by {{ r.net?.certIssuer || '—' }}</span></td></tr>
+                    <tr><td>Valid until</td><td [class.bad]="certSoon(r)">{{ r.net?.certExpires?.slice(0, 10) }}</td></tr>
+                  } @else { <tr><td>TLS</td><td class="mut">not used (HTTP)</td></tr> }
+                  @for (p of phases(r); track p.l) { <tr><td>{{ p.l }}</td><td>{{ p.v.toFixed(1) }} ms</td></tr> }
+                </table>
+              </div></div>
+            }
+            @if (loadOpen()) {
+              <div class="npw"><div class="npop load" role="dialog" aria-label="Load test">
+                <div class="nh"><b>Load test</b><span class="mut">{{ draft().req.method }} {{ shortUrl(draft().req.url) }}</span><span class="sp"></span><button type="button" class="ib" (click)="loadOpen.set(false)" aria-label="Close">✕</button></div>
+                <div class="lrow">
+                  <label>Requests <input type="number" min="1" max="100000" [(ngModel)]="loadCount" [disabled]="loadRunning()" /></label>
+                  <label>At once <input type="number" min="1" max="200" [(ngModel)]="loadPar" [disabled]="loadRunning()" /></label>
+                  @if (loadRunning()) { <button type="button" (click)="stopLoad()">Stop</button> } @else { <button type="button" class="primary" (click)="runLoad()" [disabled]="!draft().req.url.trim()">Run</button> }
+                </div>
+                <div class="mut sm">Sent as it is now, without its scripts and not kept in the history. A Production session's changes are refused.</div>
+                @if (loadStats(); as ls) {
+                  <div class="lbar"><i [style.width.%]="ls.total ? ls.done * 100 / ls.total : 0"></i></div>
+                  <div class="lst">
+                    <span><b>{{ ls.done }}</b>/{{ ls.total }} done</span><span [class.bad]="ls.errors > 0"><b>{{ ls.errors }}</b> errors</span>
+                    <span>avg <b>{{ ls.avg.toFixed(0) }}</b> ms</span><span>p50 <b>{{ ls.p50.toFixed(0) }}</b></span><span>p95 <b>{{ ls.p95.toFixed(0) }}</b></span><span>p99 <b>{{ ls.p99.toFixed(0) }}</b></span>
+                    <span>min {{ ls.min.toFixed(0) }} · max {{ ls.max.toFixed(0) }}</span><span><b>{{ ls.rps.toFixed(1) }}</b> req/s</span>
+                  </div>
+                  <svg class="spark" viewBox="0 0 300 50" preserveAspectRatio="none" aria-label="Latency of the last requests"><polyline [attr.points]="sparkPts(ls.series)" /></svg>
+                  <div class="mut sm">@for (c of keys(ls.codes); track c) { <code>{{ c }}</code> × {{ ls.codes[c] }}&nbsp; } @if (ls.firstErr) { · first error: {{ ls.firstErr }} } @if (ls.stopped) { · stopped }</div>
+                }
+              </div></div>
+            }
             @if (res(); as r) {
               @if (r.error) { <div class="err">{{ r.error }}</div> }
               @if (r.skipped) { <div class="mut pad">The pre-request script skipped this request (pm.execution.skipRequest).</div> }
               @switch (resTab()) {
                 @case ('body') {
                   @if (r.base64) { <div class="mut pad">Binary answer ({{ size(r.size) }}, {{ r.contentType }}). Use ⋯ → Save Response to File.</div> }
-                  @else if (pretty() && isJson(r)) { <pre class="out json" [class.mono]="mono()" translate="no" [innerHTML]="jsonHtml()"></pre> }
-                  @else { <pre class="out" [class.mono]="mono()" translate="no">{{ r.body }}</pre> }
+                  @else if (pretty() && isJson(r)) { <pre class="out json" [class.mono]="mono()" translate="no" [innerHTML]="jsonHtml()" (contextmenu)="resTextMenu($event)"></pre> }
+                  @else { <pre class="out" [class.mono]="mono()" translate="no" (contextmenu)="resTextMenu($event)">{{ r.body }}</pre> }
                   @if (r.truncated) { <div class="mut pad">Only the first 5 MB are shown.</div> }
                 }
                 @case ('headers') { <table class="kv ro" translate="no"><tbody>@for (h of r.headers; track $index) { <tr><td>{{ h.key }}</td><td>{{ h.value }}</td></tr> }</tbody></table> }
@@ -405,7 +534,10 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 }
                 @case ('tests') {
                   @for (t of r.tests ?? []; track $index) { <div class="tr" [class.bad]="!t.pass"><b>{{ t.pass ? '✓ PASS' : '✕ FAIL' }}</b> {{ t.name }}@if (t.error) { <span class="mut"> — {{ t.error }}</span> }</div> }
-                  @empty { <div class="mut pad">No tests. Add some in the request's Scripts tab (After response).</div> }
+                  @empty { <div class="mut pad gt">No tests for this request. Write some in its Scripts tab (After response), or let the AI write them from this response.
+                    <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>{{ genBusy() ? 'Writing tests…' : 'Generate Tests' }}</span></button></div> }
+                  @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
+                  @if (r.tests?.length && testsNotRun(r); as nr) { <div class="sub mut">{{ nr }} more {{ nr === 1 ? 'test is' : 'tests are' }} in the script but did not run: inside an if / else, they run only in that case (for example only on a successful answer).</div> }
                   @if (r.vars && keys(r.vars).length) { <div class="sub">Variables set: @for (k of keys(r.vars); track k) { <code>{{ k }}</code> } </div> }
                   @if (r.envSet && keys(r.envSet).length) { <div class="sub">Kept in the environment: @for (k of keys(r.envSet); track k) { <code>{{ k }}</code> } </div> }
                   @if (r.collSet && keys(r.collSet).length) { <div class="sub">Kept in the collection: @for (k of keys(r.collSet); track k) { <code>{{ k }}</code> } </div> }
@@ -421,6 +553,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 }
               }
             } @else if (kind() === 'grpc') { <div class="empty">Type the server address (host:port), Load Methods, choose one and press Invoke.<br />Methods come from the server's reflection, or from .proto files in Service Definition.</div> }
+            @else if (resTab() === 'tests' && (genBusy() || genNote() || draft().req.url.trim())) {
+              <div class="mut pad gt">@if (genBusy()) { The AI is writing tests for {{ draft().req.method }} {{ shortUrl(draft().req.url) }}… } @else if (draft().req.tests?.trim()) { This request has tests (Scripts → After response); Send it to run them. } @else { No tests for this request yet. Let the AI write them (better after you Send it once, so it sees the answer), or write some in its Scripts tab. }
+                @if (!genBusy()) { <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>Generate Tests</span></button> }</div>
+              @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
+            }
             @else { <div class="empty">Choose an API session or an environment, type a URL and press Send (or Enter).<br />Import a Postman collection or environment, an OpenAPI / Swagger document or cURL commands with Import.</div> }
           </div>
           }
@@ -446,6 +583,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
           </div>
         }
       </div>
+      }
     </div>
 
     @if (varsOpen()) {
@@ -470,24 +608,31 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       </div>
     }
 
-    @if (envsOpen()) {
-      <div class="ov" (click)="envsOpen.set(false)"><div class="dlg wide envd" (click)="$event.stopPropagation()">
-        <h3>Environments</h3>
-        <div class="mut">Named sets of variables, as in Postman: choose one at the top right and its values win over the API session's. Secret values are kept in the computer's credential store and never shown again. Globals are used by every request.</div>
-        <div class="eg">
-          <div class="el">
-            @for (e of envs(); track e.id) { <div class="ei" [class.on]="envEdit()?.id === e.id" (click)="editEnv(e)" translate="no">{{ e.id === 'globals' ? 'Globals' : e.name }}<span class="ct">{{ e.vars.length }}</span></div> }
-            <button type="button" class="add" (click)="newEnv()">+ New Environment</button>
-            <button type="button" class="add" (click)="importEnvFile()">Import Postman Environment…</button>
-            <textarea class="code small" [(ngModel)]="envImportText" placeholder="…or paste a Postman environment (JSON) here" spellcheck="false"></textarea>
-            @if (envImportText.trim()) { <button type="button" (click)="importEnvText()">Import Pasted</button> }
-          </div>
-          <div class="ee">
-            @if (envEdit(); as e) {
-              <div class="row"><input [(ngModel)]="e.name" [disabled]="e.id === 'globals'" placeholder="Environment name" aria-label="Environment name" />
-                @if (e.id && e.id !== 'globals') { <a class="lk" (click)="useEnv(e.id)">Use It</a> }
-                @if (e.id) { <a class="lk" (click)="exportEnv(e.id)">Export…</a><a class="lk bad" (click)="deleteEnv(e)">{{ e.id === 'globals' ? 'Clear' : 'Delete' }}</a> }</div>
-              <table class="kv"><thead><tr><th></th><th>Variable</th><th>Value</th><th title="Kept in the credential store">Secret</th><th>Description</th><th></th></tr></thead><tbody>
+    @if (flow(); as f) {
+      <div class="ov"><div class="dlg flowd" (keydown.escape)="!f.running && flow.set(null)">
+        <h3>Generate Tests from {{ f.spec.name }}</h3>
+        <div class="mut">The AI writes a test collection, one folder per group: create a resource, retrieve it, list it, update it and check the change, delete it and check it is gone, plus negative checks - the ids passed from step to step. Run it with the collection runner. Only the operations of each group and the schemas they use are sent to the AI.</div>
+        <div class="ftags">
+          <div class="fh"><b>Groups</b><span class="sp"></span>@if (!f.running && !f.done) { <a class="lk" (click)="flowAll(true)">All</a><a class="lk" (click)="flowAll(false)">None</a> }</div>
+          @for (t of f.tags; track t.tag) {
+            <label class="ftag"><input type="checkbox" [(ngModel)]="t.on" [disabled]="f.running || f.done" /><span translate="no">{{ t.tag || 'Operations without a tag' }}</span><span class="mut">{{ t.operations }} operations</span><span class="sp"></span>
+              @switch (t.state) { @case ('run') { <span class="mut">writing…</span> } @case ('ok') { <span class="okc">✓ {{ t.n }} requests</span> } @case ('err') { <span class="bad" [title]="t.err">✕ {{ t.err }}</span> } }</label>
+          }
+        </div>
+        <label>Also (optional)<input [(ngModel)]="f.extra" [disabled]="f.running || f.done" placeholder="e.g. use VLAN ids 3000-3010; the tenant header is X-Tenant: lab" /></label>
+        <label>Collection name<input [(ngModel)]="f.name" [disabled]="f.running || f.done" /></label>
+        @if (f.saved) { <div class="okc">Saved the collection {{ f.saved.name }} ({{ f.saved.requests.length }} requests).</div> }
+        <div class="btns"><span class="sp"></span>
+          @if (f.saved) { <button type="button" (click)="flowOpen(f.saved)">Show It</button><button type="button" class="pri" (click)="flowRun(f.saved)">Run It Now…</button> }
+          @else {
+            <button type="button" (click)="flow.set(null)" [disabled]="f.running">Cancel</button>
+            <button type="button" class="pri" (click)="runFlow()" [disabled]="f.running || !flowCount()">{{ f.running ? 'Writing ' + f.at + '/' + flowCount() + '…' : 'Generate ' + flowCount() + ' Groups' }}</button>
+          }
+        </div>
+      </div></div>
+    }
+    <ng-template #envTable let-e>
+              <table class="kv envt"><thead><tr><th></th><th>Variable</th><th>Value</th><th title="Kept in the credential store">Secret</th><th>Description</th><th></th></tr></thead><tbody>
                 @for (v of e.vars; track $index) {
                   <tr><td><input type="checkbox" [ngModel]="!v.off" (ngModelChange)="v.off = !$event" /></td>
                     <td><input [(ngModel)]="v.key" placeholder="name" spellcheck="false" /></td>
@@ -495,17 +640,20 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                         <a class="x" (click)="toggleReveal($index)" [title]="reveal().has($index) ? 'Hide' : 'Show what you typed'">{{ reveal().has($index) ? '🙈' : '👁' }}</a></div> }
                       @else { <input [(ngModel)]="v.value" placeholder="value" spellcheck="false" /> }</td>
                     <td><input type="checkbox" [(ngModel)]="v.secret" /></td>
-                    <td><input [(ngModel)]="v.desc" placeholder="description" /></td><td><a class="x" (click)="e.vars.splice($index, 1)">✕</a></td></tr>
+                    <td><input [(ngModel)]="v.desc" placeholder="description" /></td><td class="vact"><a class="x" (click)="toggleVarEdit($index)" [title]="varEdit() === $index ? 'Close the editor' : 'Edit the variable: its whole value and description'">{{ varEdit() === $index ? '▴' : '✎' }}</a><a class="x" (click)="e.vars.splice($index, 1); varEdit.set(-1)" title="Remove the variable">✕</a></td></tr>
+                  @if (varEdit() === $index) {
+                    <tr class="vedit"><td></td><td colspan="5">
+                      <label>Value @if (v.secret) { <span class="mut">{{ v.hasValue && !v.value ? '- a value is saved in the credential store (it is never shown). Type a new one to replace it; leave it empty to keep it.' : '- kept in the credential store' }}</span> }</label>
+                      @if (v.secret) { <input [type]="reveal().has($index) ? 'text' : 'password'" [(ngModel)]="v.value" [placeholder]="v.hasValue ? 'type a new value to replace the saved one' : 'secret value'" autocomplete="new-password" /> }
+                      @else { <textarea rows="3" [(ngModel)]="v.value" placeholder="value" spellcheck="false"></textarea> }
+                      <label>Description</label><textarea rows="2" [(ngModel)]="v.desc" placeholder="what it is for"></textarea>
+                      <div class="mut">Save keeps the changes.</div>
+                    </td></tr>
+                  }
                 }
               </tbody></table>
               <button type="button" class="add" (click)="e.vars.push({ key: '', value: '' })">+ Add Variable</button>
-            } @else { <div class="mut pad">Choose an environment, make a new one or import one from Postman.</div> }
-          </div>
-        </div>
-        <div class="btns"><span class="sp"></span><button type="button" (click)="envsOpen.set(false)">Close</button>
-          <button type="button" class="pri" (click)="saveEnv()" [disabled]="!envEdit()">Save</button></div>
-      </div></div>
-    }
+    </ng-template>
     @if (cookiesOpen()) {
       <div class="ov" (click)="cookiesOpen.set(false)"><div class="dlg" (click)="$event.stopPropagation()">
         <h3>Cookies</h3>
@@ -566,13 +714,13 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       </div></div>
     }
     @if (saveOpen()) {
-      <div class="ov" (click)="saveOpen.set(false)"><div class="dlg sm" (click)="$event.stopPropagation()">
+      <div class="ov"><div class="dlg sm" (keydown.escape)="saveOpen.set(false)">
         <h3>Save Request</h3>
-        <label>Name<input [(ngModel)]="saveName" /></label>
+        <label>Name<input [(ngModel)]="saveName" [placeholder]="saveDefault" /></label>
         <label>Collection<select class="fs" [(ngModel)]="saveColl"><option value="">New collection…</option>@for (c of colls(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
         @if (!saveColl) { <label>New collection's name<input [(ngModel)]="saveNewColl" /></label> }
         <label>Folder (optional)<input [(ngModel)]="saveFolder" placeholder="Interfaces/Ports" /></label>
-        <div class="btns"><span class="sp"></span><button type="button" (click)="saveOpen.set(false)">Cancel</button><button type="button" class="pri" (click)="saveAs()" [disabled]="!saveName.trim() || (!saveColl && !saveNewColl.trim())">Save</button></div>
+        <div class="btns"><span class="sp"></span><button type="button" (click)="saveOpen.set(false)">Cancel</button><button type="button" class="pri" (click)="saveAs()" [disabled]="!saveColl && !saveNewColl.trim()">Save</button></div>
       </div></div>
     }
     @if (runColl(); as c) {
@@ -606,11 +754,39 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
   `,
   styles: [`
     :host { display: block; height: 100%; }
-    .ac.withvars { grid-template-columns: minmax(230px, 300px) 1fr 290px; }
-    .ac { height: 100%; display: grid; grid-template-columns: minmax(230px, 300px) 1fr; gap: 10px; padding: 10px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); font-size: 13px; position: relative; }
-    .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .ac.withvars { grid-template-columns: var(--sw, 270px) minmax(0, 1fr) 290px; }
+    .ac { height: 100%; display: grid; grid-template-columns: var(--sw, 270px) minmax(0, 1fr); gap: 10px; padding: 10px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); font-size: 13px; position: relative; }
+    .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; position: relative; }
+    .grip { position: absolute; top: 0; bottom: 0; right: -9px; width: 8px; cursor: col-resize; z-index: 4; border-radius: 4px; }
+    .grip:hover, .grip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .hist.shut { flex: none; } .ch.tog { cursor: pointer; user-select: none; gap: 6px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); display: flex; flex-direction: column; min-height: 0; }
     .colls { flex: 3; } .hist { flex: 2; }
+    .nav { flex: 1; } .nav .q { margin: 8px 10px 6px; }
+    .navl { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
+    .sec { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: var(--panel); border-top: 1px solid var(--line); cursor: pointer; user-select: none; }
+    .navl > .sec:first-child { border-top: 0; }
+    .sec b { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .sec .n { font-size: 11px; color: var(--faint); } .sec .lk { font-size: 12px; margin-left: 8px; }
+    .sec:hover b { color: var(--text); }
+    .ei2 { padding-left: 14px; }
+    .eic { width: 14px; height: 14px; fill: var(--muted); flex: none; } .eic.big { width: 18px; height: 18px; }
+    .act { font-size: 10px; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 50%, transparent); border-radius: 8px; padding: 0 6px; }
+    .m.SPEC { color: #a371f7; } .m.SPEC.big { font-size: 12px; }
+    .vpanel { flex: 1; min-height: 0; }
+    .vh { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .vh .vname { font-weight: 600; font-size: 14px; min-width: 180px; max-width: 320px; }
+    .vh .vtitle { font-size: 14px; }
+    .vbody { flex: 1; min-height: 0; overflow: auto; padding: 8px 6px; display: flex; flex-direction: column; }
+    .vbody .sm { padding: 8px 8px 0; }
+    .vbody app-code-area.spec { flex: 1; min-height: 300px; }
+    .ops td.mono { font-family: var(--mono); font-size: 12px; }
+    .rt.vt .eic { fill: var(--accent); }
+    .flowd { width: 620px; max-width: calc(100vw - 40px); }
+    .ftags { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; max-height: 280px; overflow: auto; }
+    .ftags .fh { display: flex; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+    .ftag { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); margin: 0 !important; text-align: left; } .ftag input[type=checkbox] { width: auto; margin: 0; flex: none; }
+    .ftag .bad { color: var(--danger); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .okc { color: var(--ok); }
     .ch { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
     .sp { flex: 1; }
     .lk { color: var(--accent); cursor: pointer; font-size: 12px; white-space: nowrap; }
@@ -619,8 +795,10 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .cn, .fn, .rn { display: flex; align-items: center; gap: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
     .cn:hover, .fn:hover, .rn:hover { background: var(--hover); } .rn.on { background: var(--selected); }
     .cn .nm { font-weight: 500; } .nm { overflow: hidden; text-overflow: ellipsis; flex: 1; }
-    .ct { color: var(--faint); font-size: 11px; } .more { opacity: 0; color: var(--muted); } .cn:hover .more { opacity: 1; }
-    .tw { width: 10px; color: var(--muted); }
+    .ct { color: var(--faint); font-size: 11px; } .more { opacity: 0; color: var(--muted); } .cn:hover .more, .fn:hover .more, .rn:hover .more { opacity: 1; } .more { padding: 0 4px; border-radius: 4px; } .more:hover { background: var(--hover); color: var(--text); }
+    .tw { width: 14px; height: 14px; flex: none; display: inline-flex; color: var(--text); opacity: .8; transition: transform .12s; }
+    .tw svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .tw.open { transform: rotate(90deg); }
+    .kvv { height: 26px; }
     .fn { color: var(--muted); }
     .m { font: 600 10.5px var(--mono); min-width: 38px; color: var(--ok); }
     .m.POST { color: #e5a33b; } .m.PUT { color: #4f9cf7; } .m.PATCH { color: #a78bfa; } .m.DELETE { color: var(--danger); } .m.HEAD, .m.OPTIONS { color: var(--muted); }
@@ -640,7 +818,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .chip.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
     .chip.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
     .chip.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
-    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 8px; }
+    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 8px; position: relative; }
+    .vgrip { position: absolute; left: 0; right: 0; height: 8px; margin-top: -8px; cursor: row-resize; z-index: 4; border-radius: 4px; grid-row: 2; align-self: start; }
+    .vgrip:hover, .vgrip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
     .tabs { display: flex; gap: 2px; align-items: center; border-bottom: 1px solid var(--border); padding: 0 8px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
     .tabs > a { padding: 8px 9px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
     .tabs > a.on { color: var(--text); border-bottom-color: var(--accent); }
@@ -650,6 +830,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .pill.wn { border-color: var(--warn); color: var(--warn); } .pill.bad { border-color: var(--danger); color: var(--danger); }
     .body { flex: 1; overflow: auto; min-height: 0; }
     table.kv { width: 100%; border-collapse: collapse; }
+    .vact { white-space: nowrap; } .vact .x { margin-left: 6px; } tr.vedit td { padding: 6px 4px 10px; } tr.vedit label { display: block; font-size: 11.5px; color: var(--muted); margin: 6px 0 3px; } tr.vedit textarea, tr.vedit input { width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); font-size: 12px; }
     .kv th { text-align: left; font-weight: 500; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); }
     .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
     .kv td:first-child { width: 22px; } .kv input:not([type=checkbox]) { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 12px; border-color: transparent; background: transparent; }
@@ -668,6 +849,28 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .scr .sh { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; }
     pre.out { margin: 0; padding: 10px 14px; font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
     pre.out.small { font-size: 11.5px; background: var(--surface-2); margin: 6px 12px; border-radius: var(--r); }
+    .rmeta { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rmeta .sep { color: var(--faint); }
+    .stat { font-weight: 600; color: var(--ok); } .stat.wn { color: var(--warn); } .stat.bad { color: var(--danger); }
+    .rtools { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+    .rb { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; font: 500 12px var(--font, inherit); border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); white-space: nowrap; cursor: pointer; }
+    .rb:hover { background: var(--hover); color: var(--text); } .rb.on { background: var(--accent-soft); color: var(--accent); }
+    .rb .mi { width: 16px; height: 16px; fill: currentColor; flex: none; } .rb .mc { width: 16px; height: 16px; fill: currentColor; margin: 0 -4px 0 -3px; }
+    .rb.icon { padding: 0 5px; }
+    .rb.ai { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); } .rb.ai:hover { background: var(--accent-soft); } .rb.ai:disabled { opacity: .6; cursor: default; }
+    .gt .rb.ai { height: 30px; padding: 0 12px; }
+    .gt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+    .npw { position: relative; height: 0; z-index: 6; }
+    .npop { position: absolute; right: 8px; top: 4px; width: 430px; max-width: calc(100% - 16px); background: var(--surface, #15181d); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px #0006; padding: 8px 12px 10px; font-size: 12px; max-height: 320px; overflow: auto; }
+    .rbar { flex-wrap: wrap; row-gap: 4px; } .sub a { margin-left: 8px; cursor: pointer; color: var(--accent); }
+    .npop.load { width: 520px; }
+    .npop .nh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .npop .kv { width: 100%; border-collapse: collapse; } .npop .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .npop .kv td:first-child { color: var(--muted); width: 120px; }
+    .npop .bad { color: var(--danger, #f87171); }
+    .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
+    .lbar { height: 4px; background: var(--line); border-radius: 2px; margin: 8px 0; overflow: hidden; } .lbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+    .lst { display: flex; flex-wrap: wrap; gap: 4px 14px; } .sm { font-size: 11px; margin-top: 4px; }
+    .spark { width: 100%; height: 50px; margin-top: 6px; background: var(--surface-2); border-radius: 6px; } .spark polyline { fill: none; stroke: var(--accent, #58a6ff); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
     pre.json ::ng-deep .k { color: #60a5fa; } pre.json ::ng-deep .s { color: #34d399; } pre.json ::ng-deep .n { color: #f59e0b; } pre.json ::ng-deep .b { color: #c084fc; }
     .mono-btn { display: inline-flex; align-items: center; justify-content: center; padding: 3px 6px; color: var(--muted); }
     .mono-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
@@ -791,7 +994,7 @@ export class ApiClient implements OnInit, OnDestroy {
 
   readonly methods = METHODS; readonly modes = MODES; readonly langs = LANGS; readonly snippets = SNIPPETS;
   readonly reqTabs = [{ k: 'docs', l: 'Docs' }, { k: 'params', l: 'Params' }, { k: 'auth', l: 'Authorization' }, { k: 'headers', l: 'Headers' }, { k: 'body', l: 'Body' }, { k: 'scripts', l: 'Scripts' }, { k: 'settings', l: 'Settings' }, { k: 'code', l: 'Code' }];
-  readonly methodOpts: ComboOption[] = [...METHODS.map(m => ({ value: m })), { value: 'WS', hint: 'WebSocket' }, { value: 'GRPC', hint: 'gRPC' }];
+  readonly methodOpts: ComboOption[] = [...METHODS.map(m => ({ value: m, cls: 'mopt m-' + m })), { value: 'WS', label: 'WebSocket', cls: 'mopt m-WS' }, { value: 'GRPC', label: 'gRPC', cls: 'mopt m-GRPC' }];
   /** What the request is: an HTTP request, a WebSocket or a gRPC call. */
   readonly kind = computed<'http' | 'ws' | 'grpc'>(() => { const m = this.draft().req.method; return m === 'WS' ? 'ws' : m === 'GRPC' ? 'grpc' : 'http'; });
   readonly reqTabsNow = computed(() => {
@@ -992,6 +1195,9 @@ export class ApiClient implements OnInit, OnDestroy {
   bulkText = '';
   readonly varsOpen = signal(false);
   readonly varList = signal<HVar[]>([]);
+  /** The environment variable open in the row editor (-1 = none). */
+  readonly varEdit = signal(-1);
+  toggleVarEdit(i: number) { this.varEdit.set(this.varEdit() === i ? -1 : i); }
   readonly known = computed(() => new Set(this.varList().filter(v => v.value !== '' || v.secret).map(v => v.name)));
   readonly envList = signal<HEnv[]>([]);
   readonly envId = signal(readEnv());
@@ -1026,7 +1232,7 @@ export class ApiClient implements OnInit, OnDestroy {
   importText = ''; importName = ''; importUseSession = true;
   readonly importErr = signal('');
   readonly saveOpen = signal(false);
-  saveName = ''; saveColl = ''; saveNewColl = ''; saveFolder = '';
+  saveName = ''; saveDefault = ''; saveColl = ''; saveNewColl = ''; saveFolder = '';
   readonly runColl = signal<HCollection | null>(null);
   runEnvId = '';
   runFolder = ''; runSession = ''; runEnv = ''; runIter = 1; runDelay = 0; runStop = false; runData = '';
@@ -1041,7 +1247,15 @@ export class ApiClient implements OnInit, OnDestroy {
   private offRun: (() => void) | null = null;
   private offMon: (() => void) | null = null;
 
+  private vh = inject(VarHover);
+  private apiCtx = inject(ApiContext);
+  private aiChat = inject(AIChat);
+  private readonly ctxFn = () => this.aiContext();
   constructor() {
+    // the {{variable}} hover boxes of the variable fields read and set these
+    effect(() => { const l = this.varList(), env = this.envName(); untracked(() => { this.vh.vars.set(l); this.vh.target.set(env ? 'environment ' + env : 'globals'); this.vh.setter = (n, v) => this.setVarValue(n, v); }); });
+    effect(() => { if (this.visible()) this.apiCtx.get = this.ctxFn; });
+    effect(() => { this.draftKey(); untracked(() => this.genNote.set('')); });
     effect(() => { if (this.ui.apiImportAsked() && this.visible()) { this.importOpen.set(true); this.ui.apiImportAsked.set(0); } });
   }
 
@@ -1052,6 +1266,7 @@ export class ApiClient implements OnInit, OnDestroy {
     if (p) await this.choose(p);
     else if (this.sessions().length === 1) await this.choose(this.sessions()[0].path);
     await this.loadColls();
+    void this.loadSpecs();
     await this.loadEnvs();
     this.history.set(await this.backend.httpHistory().catch(() => []));
     void this.refreshVars();
@@ -1061,7 +1276,8 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   private offWs?: () => void;
   ngOnDestroy() {
-    this.offRun?.(); this.offMon?.(); this.offWs?.();
+    this.offRun?.(); this.offMon?.(); this.offWs?.(); this.offLoad?.();
+    if (this.apiCtx.get === this.ctxFn) this.apiCtx.get = null;
     for (const w of Object.values(this.wsState())) void this.backend.httpWsClose(w.id).catch(() => undefined);
     if (this.tickTimer) clearInterval(this.tickTimer);
   }
@@ -1117,6 +1333,63 @@ export class ApiClient implements OnInit, OnDestroy {
     if (c.session && c.session !== this.path() && !this.path()) void this.choose(c.session);
     else void this.refreshVars();
     if (this.reqTab() === 'code') void this.loadCode();
+  }
+  histMenu(ev: MouseEvent, h: HHistoryItem) {
+    ev.preventDefault();
+    this.ui.showMenu(ev, [
+      { label: 'Open', icon: 'open', action: () => this.openHist(h) },
+      { label: 'Save to a Collection…', icon: 'save', action: () => { this.openHist(h); this.askSave(); } },
+      { label: 'Copy URL', icon: 'copy', action: () => this.copy(h.url || h.request.url) },
+    ]);
+  }
+  // ---- the side panel: its width (dragged, kept) and History (folded by default, kept) ----
+  readonly sideW = signal(readNum('tw.api.sideW', 270));
+  readonly histOpen = signal(readNum('tw.api.histOpen', 0) === 1);
+  toggleHist() { this.histOpen.update(v => !v); try { localStorage.setItem('tw.api.histOpen', this.histOpen() ? '1' : '0'); } catch { /* not kept */ } }
+  setSideW(w: number) { this.sideW.set(Math.round(Math.max(180, Math.min(w, Math.max(260, window.innerWidth * 0.5))))); try { localStorage.setItem('tw.api.sideW', String(this.sideW())); } catch { /* not kept */ } }
+  gripDown(e: MouseEvent) {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = this.sideW();
+    const move = (m: MouseEvent) => this.sideW.set(Math.max(180, Math.min(w0 + m.clientX - x0, Math.max(260, window.innerWidth * 0.5))));
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setSideW(this.sideW()); };
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  }
+  /** The request pane's height in px (0 = the usual share), dragged at the edge above the response and kept. */
+  readonly reqH = signal(readNum('tw.api.reqH', 0));
+  setReqH(h: number) { this.reqH.set(Math.round(h)); try { localStorage.setItem('tw.api.reqH', String(this.reqH())); } catch { /* not kept */ } }
+  vgripDown(e: MouseEvent, split: HTMLElement) {
+    e.preventDefault();
+    const top = split.getBoundingClientRect().top, max = split.clientHeight - 98;
+    const move = (m: MouseEvent) => this.reqH.set(Math.max(90, Math.min(m.clientY - top - 4, max)));
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setReqH(this.reqH()); };
+    document.body.style.cursor = 'row-resize';
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  }
+  /** Right-click items for selected text in the request body and the response: Set as Variable, Ask AI. */
+  readonly textMenu = (sel: string): MenuItem[] => [
+    { label: 'Set as Variable…', disabled: !sel.trim(), action: () => void this.setAsVar(sel) },
+    { label: 'Ask AI', disabled: !sel.trim(), action: () => this.aiChat.askAbout(tr('Selected in {0}', this.draft().req.name || shortPath(this.draft().req.url)), sel) },
+  ];
+  resTextMenu(e: MouseEvent) {
+    e.preventDefault();
+    const sel = window.getSelection()?.toString() ?? '', body = this.res()?.body ?? '';
+    const copy = (x: string) => void this.backend.clipboardSet(x).then(() => this.ui.toast(tr('Copied'), 'success')).catch(() => {});
+    const uri = (enc: boolean) => { try { copy(enc ? encodeURIComponent(sel) : decodeURIComponent(sel)); } catch { this.ui.toast(tr('Not URI-encoded text'), 'error'); } };
+    this.ui.showMenu(e, [...this.textMenu(sel), { separator: true },
+      { label: 'Copy', icon: 'copy', disabled: !sel, action: () => copy(sel) },
+      { label: 'Copy Body', icon: 'copy', disabled: !body, action: () => copy(body) },
+      { separator: true },
+      { label: 'Copy EncodeURIComponent', disabled: !sel, action: () => uri(true) },
+      { label: 'Copy DecodeURIComponent', disabled: !sel, action: () => uri(false) },
+    ]);
+  }
+  private async setAsVar(sel: string) {
+    const v = sel.trim().replace(/^"(.*)"$/s, '$1');
+    const where = this.envName() ? tr('environment {0}', this.envName()) : tr('the globals');
+    const name = (await this.ui.input(tr('Set as Variable'), tr('A name for "{0}" (kept where that variable already is, else in {1}; use it as {{name}})', v.length > 60 ? v.slice(0, 60) + '…' : v, where), ''))?.trim().replace(/^\{\{|\}\}$/g, '');
+    if (!name) return;
+    await this.setVarValue(name, v);
   }
   openHist(h: HHistoryItem) {
     this.openDraft(mkDraft(withQuery(structuredClone(h.request)), '', '', true));
@@ -1331,6 +1604,28 @@ export class ApiClient implements OnInit, OnDestroy {
     try { this.varList.set(await this.backend.httpVariables(this.sendReq())); } catch { this.varList.set([]); }
   }
   varOf(n: string) { return this.varList().find(v => v.name === n); }
+  /** A value typed in a {{variable}}'s hover box: kept where the variable comes from (an environment, the
+   *  globals, the collection); a variable with no value yet goes to the active environment, else the globals. */
+  async setVarValue(name: string, value: string) {
+    const v = this.varOf(name), src = v?.source ?? '';
+    try {
+      const c = this.colls().find(x => x.id === this.draft().coll);
+      if (src === 'collection' && c) {
+        const vars = [...(c.vars ?? [])], i = vars.findIndex(x => x.key === name);
+        if (i >= 0) vars[i] = { ...vars[i], value }; else vars.push({ key: name, value });
+        await this.store({ ...c, vars });
+      } else {
+        const id = src === 'globals' || !this.envId() ? 'globals' : this.envId();
+        const e = this.envs().find(x => x.id === id) ?? { id, name: 'Globals', vars: [] };
+        const vars = e.vars.map(x => ({ ...x })), i = vars.findIndex(x => x.key === name);
+        if (i >= 0) vars[i].value = value; else vars.push({ key: name, value });
+        await this.backend.httpSaveEnvironment({ ...e, vars });
+        await this.loadEnvs();
+      }
+      await this.refreshVars();
+      this.ui.toast(tr('{0} is set', '{{' + name + '}}'), 'success', 2000);
+    } catch (err) { this.ui.toast(errText(err), 'error'); }
+  }
   /** {{names}} the request uses (URL, params, path variables, headers, body, authorization). */
   usedVars(): string[] {
     const r = this.draft().req, a = (r.auth ? r.authData : this.collAuthData()) ?? {};
@@ -1371,25 +1666,32 @@ export class ApiClient implements OnInit, OnDestroy {
     ]);
   }
   useEnv(id: string) { this.envId.set(id); try { localStorage.setItem('tw.api.environment', id); } catch { /* not kept */ } void this.refreshVars(); }
+  /** Manage Environments: the active environment (else Globals) opens in its tab. */
   openEnvs() {
-    void this.loadEnvs().then(() => { const cur = this.envs().find(e => e.id === this.envId()) ?? this.envs()[0]; if (cur) this.editEnv(cur); });
-    this.envsOpen.set(true);
+    void this.loadEnvs().then(() => { const cur = this.envs().find(e => e.id === this.envId()) ?? this.envsShown()[0]; if (cur) this.openEnvView(cur); });
   }
-  editEnv(e: HEnv) { this.envEdit.set(structuredClone(e)); this.reveal.set(new Set()); }
+  private envOrig = '';
+  editEnv(e: HEnv) { this.envEdit.set(structuredClone(e)); this.envOrig = JSON.stringify(e); this.reveal.set(new Set()); }
   newEnv() { this.envEdit.set({ id: '', name: tr('New Environment'), vars: [{ key: '', value: '' }] }); }
   toggleReveal(i: number) { const s = new Set(this.reveal()); if (s.has(i)) s.delete(i); else s.add(i); this.reveal.set(s); }
   async saveEnv() {
     const e = this.envEdit(); if (!e) return;
-    try { const saved = await this.backend.httpSaveEnvironment({ ...e, vars: e.vars.filter(v => v.key.trim()) }); await this.loadEnvs(); this.editEnv(saved); if (!this.envId() && saved.id !== 'globals' && !e.id) this.useEnv(saved.id); else void this.refreshVars(); this.ui.toast(tr('Saved {0}', saved.name), 'success'); }
+    try { const saved = await this.backend.httpSaveEnvironment({ ...e, vars: e.vars.filter(v => v.key.trim()) }); await this.loadEnvs(); this.editEnv(saved); if (this.view()?.kind === 'env') this.view.set({ kind: 'env', id: saved.id, name: saved.id === 'globals' ? 'Globals' : saved.name }); this.ui.toast(tr('Saved'), 'success'); if (!this.envId() && saved.id !== 'globals' && !e.id) this.useEnv(saved.id); else void this.refreshVars(); this.ui.toast(tr('Saved {0}', saved.name), 'success'); }
     catch (err) { this.ui.toast(errText(err), 'error'); }
   }
   async deleteEnv(e: HEnv) {
     if (!(await this.ui.confirm(e.id === 'globals' ? tr('Clear Globals') : tr('Delete Environment'), e.id === 'globals' ? tr('Remove every global variable?') : tr('Delete the environment {0} and its secret values?', e.name), e.id === 'globals' ? tr('Clear') : tr('Delete'), true))) return;
-    try { await this.backend.httpDeleteEnvironment(e.id); if (this.envId() === e.id) this.useEnv(''); await this.loadEnvs(); this.envEdit.set(null); } catch (err) { this.ui.toast(errText(err), 'error'); }
+    // gone from the list at once; the backend deletes its file and (in the background) its secret values
+    this.envEdit.set(null);
+    if (this.view()?.kind === 'env' && this.view()?.id === e.id) { this.view.set(null); this.viewOn.set(false); }
+    if (e.id !== 'globals') { this.envList.update(l => l.filter(x => x.id !== e.id)); this.envs.update(l => l.filter(x => x.id !== e.id)); }
+    if (this.envId() === e.id) this.useEnv('');
+    try { await this.backend.httpDeleteEnvironment(e.id); this.ui.toast(e.id === 'globals' ? tr('Globals cleared') : tr('Deleted the environment {0}', e.name), 'success'); } catch (err) { this.ui.toast(errText(err), 'error'); }
+    await this.loadEnvs();
   }
   async importEnvFile() { try { const e = await this.backend.httpImportEnvironmentFile(); if (e?.id) this.envImported(e); } catch (err) { this.ui.toast(errText(err), 'error'); } }
   async importEnvText() { try { this.envImported(await this.backend.httpImportEnvironment(this.envImportText, '')); this.envImportText = ''; } catch (err) { this.ui.toast(errText(err), 'error'); } }
-  private envImported(e: HEnv) { void this.loadEnvs().then(() => this.editEnv(e)); this.ui.toast(tr('Imported the environment {0} ({1} variables)', e.name, e.vars.length), 'success'); }
+  private envImported(e: HEnv) { void this.loadEnvs().then(() => this.openEnvView(e)); this.ui.toast(tr('Imported the environment {0} ({1} variables)', e.name, e.vars.length), 'success'); }
   async exportEnv(id: string) { try { const p = await this.backend.httpExportEnvironmentFile(id); if (p) this.ui.toast(tr('Saved {0}', p), 'success'); } catch (e) { this.ui.toast(errText(e), 'error'); } }
   // ---- cookies ----
   async openCookies() { this.cookieList.set(await this.backend.httpCookies(this.path()).catch(() => [])); this.cookiesOpen.set(true); }
@@ -1473,14 +1775,15 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   askSave() {
     const d = this.draft();
-    this.saveName = d.req.name || (d.req.method + ' ' + shortPath(d.req.url));
+    this.saveDefault = d.req.method + ' ' + shortPath(d.req.url);
+    this.saveName = d.req.name && d.req.name !== this.saveDefault ? d.req.name : '';
     this.saveColl = this.colls()[0]?.id ?? '';
     this.saveNewColl = ''; this.saveFolder = d.req.folder ?? '';
     this.saveOpen.set(true);
   }
   async saveAs() {
     let c = this.colls().find(x => x.id === this.saveColl);
-    const req: HRequest = { ...wire(this.draft().req), id: '', name: this.saveName.trim(), folder: this.saveFolder.trim() };
+    const req: HRequest = { ...wire(this.draft().req), id: '', name: this.saveName.trim() || this.saveDefault, folder: this.saveFolder.trim() };
     c = c ? { ...c, requests: [...c.requests, req] } : { id: '', name: this.saveNewColl.trim(), session: this.path() || undefined, requests: [req] };
     const saved = await this.store(c);
     if (saved) {
@@ -1560,6 +1863,146 @@ export class ApiClient implements OnInit, OnDestroy {
       { label: 'Delete Monitor', action: () => void this.backend.apiDeleteMonitor(m.id).then(() => this.loadExtras()) },
     ]);
   }
+  folderMenu(ev: MouseEvent, c: HCollection, folder: string) {
+    ev.preventDefault();
+    this.ui.showMenu(ev, [
+      { label: 'Run Folder...', icon: 'play', action: () => { this.openRun(c); this.runFolder = folder; } },
+      { label: 'New Request Here', action: () => { this.openDraft(mkDraft({ ...newReq(), folder }, c.id, '', true)); this.saveColl = c.id; } },
+    ]);
+  }
+  // ---- the side panel's sections, and the environment or spec open in the main area ----
+  private readonly secState = signal<Record<string, boolean>>(readSecs());
+  secOpen(k: string) { return this.secState()[k] ?? k !== 'h'; }
+  toggleSec(k: string) { this.secState.update(m => ({ ...m, [k]: !this.secOpen(k) })); try { localStorage.setItem('tw.api.secs', JSON.stringify(this.secState())); } catch { /* not kept */ } }
+  private q() { return this.filter.trim().toLowerCase(); }
+  collsShown() { const q = this.q(); return q ? this.colls().filter(c => c.name.toLowerCase().includes(q) || this.rows(c).some(r => r.kind === 'req')) : this.colls(); }
+  envsShown(): HEnv[] {
+    const g = this.envs().find(e => e.id === 'globals') ?? { id: 'globals', name: 'Globals', vars: [] };
+    const l = [g, ...this.envList()], q = this.q();
+    return q ? l.filter(e => (e.id === 'globals' ? 'globals' : e.name.toLowerCase()).includes(q) || e.vars.some(v => v.key.toLowerCase().includes(q))) : l;
+  }
+  readonly specs = signal<HSpec[]>([]);
+  specsShown() { const q = this.q(); return q ? this.specs().filter(s => s.name.toLowerCase().includes(q)) : this.specs(); }
+  histShown() { const q = this.q(), l = this.history(); return (q ? l.filter(h => (h.request.method + ' ' + (h.url || h.request.url)).toLowerCase().includes(q)) : l).slice(0, 60); }
+  async loadSpecs() { this.specs.set(await this.backend.httpSpecs().catch(() => [] as HSpec[]) ?? []); }
+  readonly view = signal<{ kind: 'env' | 'spec'; id: string; name: string } | null>(null);
+  readonly viewOn = signal(false);
+  async openEnvView(e: HEnv) {
+    if (!(await this.leaveView())) return;
+    this.editEnv(structuredClone(this.envs().find(x => x.id === e.id) ?? e));
+    this.view.set({ kind: 'env', id: e.id, name: e.id === 'globals' ? 'Globals' : e.name }); this.viewOn.set(true);
+  }
+  async newEnvView() {
+    if (!(await this.leaveView())) return;
+    this.newEnv(); this.envOrig = '';
+    this.view.set({ kind: 'env', id: '', name: tr('New Environment') }); this.viewOn.set(true);
+    if (!this.secOpen('e')) this.toggleSec('e');
+  }
+  envDirty() { const e = this.envEdit(); return !!e && JSON.stringify(e) !== this.envOrig; }
+  /** Leaving an environment or spec with changes not saved: ask first. */
+  private async leaveView(): Promise<boolean> {
+    const v = this.view(); if (!v) return true;
+    if ((v.kind === 'env' && this.envDirty()) || (v.kind === 'spec' && this.specDirty())) {
+      return this.ui.confirm(tr('Changes Not Saved'), tr('Leave {0} without saving your changes?', v.name), tr('Leave'), true);
+    }
+    return true;
+  }
+  async closeView(ev?: Event) { ev?.stopPropagation(); if (!(await this.leaveView())) return; this.view.set(null); this.viewOn.set(false); this.envEdit.set(null); this.specView.set(null); }
+  envItemMenu(ev: MouseEvent, e: HEnv) {
+    ev.preventDefault();
+    const g = e.id === 'globals', copy = () => void this.backend.httpSaveEnvironment({ ...structuredClone(e), id: '', name: e.name + ' copy', vars: e.vars.filter(v => !v.secret) }).then(n => this.loadEnvs().then(() => this.openEnvView(n))).catch(err => this.ui.toast(errText(err), 'error'));
+    this.ui.showMenu(ev, [
+      { label: 'Open', action: () => void this.openEnvView(e) },
+      ...(g ? [] : [e.id === this.envId() ? { label: 'Stop Using', action: () => this.useEnv('') } : { label: 'Use This Environment', action: () => this.useEnv(e.id) }]),
+      { separator: true },
+      ...(g ? [] : [{ label: 'Rename', action: () => void this.openEnvView(e) }, { label: 'Duplicate', icon: 'copy', action: copy }]),
+      { label: 'Export…', action: () => void this.exportEnv(e.id) },
+      { separator: true },
+      { label: g ? 'Clear Globals' : 'Delete', action: () => void this.deleteEnv(e) },
+    ]);
+  }
+  readonly specView = signal<HSpecView | null>(null);
+  readonly specText = signal('');
+  readonly specTab = signal<'ops' | 'def'>('ops');
+  specDirty() { const v = this.specView(); return !!v && this.specText() !== v.text; }
+  async openSpecView(id: string) {
+    if (!(await this.leaveView())) return;
+    try {
+      const v = await this.backend.httpSpec(id);
+      this.specView.set(v); this.specText.set(v.text); this.specTab.set('ops');
+      this.view.set({ kind: 'spec', id, name: v.spec.name }); this.viewOn.set(true);
+    } catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async saveSpec() {
+    const v = this.specView(); if (!v) return;
+    try { const n = await this.backend.httpSaveSpec(v.spec.id, this.specText()); this.specView.set(n); this.specText.set(n.text); this.view.set({ kind: 'spec', id: n.spec.id, name: n.spec.name }); void this.loadSpecs(); this.ui.toast(tr('Saved'), 'success'); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async syncSpec(id: string) {
+    if (this.specView()?.spec.id === id && this.specDirty()) await this.saveSpec();
+    try { const m = await this.backend.httpSpecSync(id); this.ui.toast(m, 'success'); await this.loadColls(); await this.loadSpecs(); if (this.specView()?.spec.id === id) this.specView.set(await this.backend.httpSpec(id)); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async exportSpec(id: string) { try { const p = await this.backend.httpSpecExport(id); if (p) this.ui.toast(tr('Saved {0}', p), 'success'); } catch (e) { this.ui.toast(errText(e), 'error'); } }
+  specMenu(ev: MouseEvent, sp: HSpec) {
+    ev.preventDefault();
+    this.ui.showMenu(ev, [
+      { label: 'Open', action: () => void this.openSpecView(sp.id) },
+      { label: sp.collection ? 'Update Collection' : 'Make a Collection', action: () => void this.syncSpec(sp.id) },
+      ...(sp.collection ? [{ label: 'Show the Collection', action: () => this.revealColl(sp.collection!) }] : []),
+      { label: 'Generate Tests…', action: () => void this.openFlow(sp) },
+      { label: 'Export…', action: () => void this.exportSpec(sp.id) },
+      { separator: true },
+      { label: 'Delete', action: () => void this.deleteSpec(sp) },
+    ]);
+  }
+  async deleteSpec(sp: HSpec) {
+    if (!(await this.ui.confirm(tr('Delete API'), tr('Delete the API document {0}? Its collection is kept.', sp.name), tr('Delete'), true))) return;
+    try { await this.backend.httpDeleteSpec(sp.id); if (this.view()?.kind === 'spec' && this.view()?.id === sp.id) { this.view.set(null); this.viewOn.set(false); this.specView.set(null); } await this.loadSpecs(); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  // ---- tests generated from a spec: a collection of create / retrieve / update / delete flows ----
+  readonly flow = signal<{ spec: HSpec; tags: (HSpecTag & { on: boolean; state?: 'run' | 'ok' | 'err'; n?: number; err?: string })[]; extra: string; name: string; running: boolean; done: boolean; at: number; saved?: HCollection } | null>(null);
+  flowCount() { return this.flow()?.tags.filter(t => t.on).length ?? 0; }
+  flowAll(on: boolean) { this.flow.update(f => f && { ...f, tags: f.tags.map(t => ({ ...t, on })) }); }
+  async openFlow(sp: HSpec) {
+    try {
+      const tags = await this.backend.httpSpecTags(sp.id);
+      this.flow.set({ spec: sp, tags: tags.map(t => ({ ...t, on: true })), extra: '', name: sp.name + ' - tests', running: false, done: false, at: 0 });
+    } catch (e) { this.ui.toast(errText(e), 'error'); }
+  }
+  async runFlow() {
+    const f = this.flow(); if (!f) return;
+    f.running = true; f.at = 0; this.flow.set({ ...f });
+    const all: HRequest[] = [];
+    for (const t of f.tags.filter(x => x.on)) {
+      f.at++; t.state = 'run'; this.flow.set({ ...f });
+      try { const r = await this.backend.httpSpecFlow(f.spec.id, t.tag, f.extra.trim()); all.push(...r); t.state = 'ok'; t.n = r.length; }
+      catch (e) { t.state = 'err'; t.err = errText(e); }
+      this.flow.set({ ...f });
+    }
+    f.running = false; f.done = true;
+    if (all.length) {
+      try { f.saved = await this.backend.httpSpecFlowSave(f.spec.id, f.name, all); await this.loadColls(); }
+      catch (e) { this.ui.toast(errText(e), 'error'); }
+    }
+    this.flow.set({ ...f });
+  }
+  flowOpen(c: HCollection) { this.flow.set(null); this.revealColl(c.id); }
+  flowRun(c: HCollection) { this.flow.set(null); this.revealColl(c.id); const full = this.colls().find(x => x.id === c.id) ?? c; this.openRun(full); }
+  /** Tests in the request's script that did not run (inside if / else, so only in that case). */
+  testsNotRun(r: HResponse) {
+    const code = (this.draft().req.tests ?? '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const n = (code.match(/\bpm\.test\s*\(/g) ?? []).length;
+    return Math.max(0, n - (r.tests?.length ?? 0));
+  }
+  revealColl(id: string) { if (!this.secOpen('c')) this.toggleSec('c'); this.opened.update(s => new Set([...s, 'c:' + id])); }
+  /** A :name path variable's value, set from the URL box. */
+  setPathVar(key: string, value: string) {
+    const pv = (this.draft().req.pathVars ?? []).map(p => p.key === key ? { ...p, value } : p);
+    if (!pv.some(p => p.key === key)) pv.push({ key, value });
+    this.setReq({ pathVars: pv });
+  }
   collMenu(ev: MouseEvent, c: HCollection) {
     ev.preventDefault();
     this.ui.showMenu(ev, [
@@ -1583,7 +2026,14 @@ export class ApiClient implements OnInit, OnDestroy {
     ev.preventDefault();
     this.ui.showMenu(ev, [
       { label: 'Open', action: () => this.openReq(c, r) },
+      { label: 'Open in a New Tab', action: () => this.openDraft(mkDraft(withQuery(structuredClone(r)), c.id, r.id ?? '')) },
       { label: 'Run', icon: 'play', action: () => { this.openRun(c); this.runOnly = [r.id ?? '']; } },
+      { separator: true },
+      { label: 'Ask AI', action: () => { this.openReq(c, r); setTimeout(() => this.aiChat.start(), 0); } },
+      { label: 'Generate Tests', action: () => { this.openReq(c, r); this.viewOn.set(false); this.resTab.set('tests'); setTimeout(() => void this.genTests(), 50); } },
+      { label: 'Copy as cURL', icon: 'copy', action: () => void this.backend.httpCode({ request: r, session: c.session || this.path() || undefined }, 'curl').then(x => this.copy(x)).catch(() => {}) },
+      { label: 'Copy URL', icon: 'copy', action: () => this.copy(r.url) },
+      { separator: true },
       { label: 'Rename', action: () => { this.renameText = r.name ?? ''; this.renaming.set('r:' + c.id + ':' + r.id); } },
       { label: 'Duplicate', action: () => void this.store({ ...c, requests: [...c.requests, { ...structuredClone(r), id: '', name: (r.name ?? '') + ' copy' }] }) },
       { separator: true },
@@ -1617,6 +2067,7 @@ export class ApiClient implements OnInit, OnDestroy {
     } catch (e) { this.importErr.set(errText(e)); }
   }
   private importDone(c: HCollection) {
+    void this.loadSpecs();
     this.colls.update(l => [...l.filter(x => x.id !== c.id), c].sort((a, b) => a.name.localeCompare(b.name)));
     this.opened.update(s => new Set([...s, 'c:' + c.id]));
     this.importOpen.set(false); this.importText = ''; this.importName = '';
@@ -1675,11 +2126,82 @@ export class ApiClient implements OnInit, OnDestroy {
     this.aiBusy.set(false);
   }
 
+  // ---- generate tests, network, load test ----
+  readonly genBusy = signal(false);
+  readonly genNote = signal('');
+  private readonly draftKey = computed(() => this.draft().key);
+  /** The AI writes tests for this request from its last response (status, time, body shape, key values, the error case) into its Tests script. */
+  async genTests() {
+    if (this.aiBusy()) return;
+    this.genBusy.set(true); this.aiBusy.set(true); this.genNote.set('');
+    const d = this.draft().req, r = this.res();
+    const ctx = [`The request: ${d.method} ${d.url}`, d.body?.raw ? 'Its body:\n' + d.body.raw.slice(0, 3000) : '',
+      r ? `The last answer: ${r.statusText}, ${r.ms} ms, Content-Type ${r.contentType ?? ''}\n${r.base64 ? '(binary)' : r.body.slice(0, 6000)}` : 'No answer yet: write tests from the request alone.',
+      `The current tests:\n${d.tests || '(none)'}`].filter(Boolean).join('\n\n');
+    const q = 'Write 5 to 8 focused tests with pm.test for the answer this request gives: its status code, the response time, the content type, the shape of the body (its fields and their types) and its key values. ' +
+      'Test what this answer is (also when it is an error); do not put tests inside if blocks, so every test runs. Keep the current tests; add new ones after them. Answer with the whole script only.';
+    try {
+      const a = await this.backend.aiAsk({ kind: 'apiscript', text: ctx, question: q, deviceType: '', protocol: 'HTTP' });
+      const m = /```(?:javascript|js)?\s*\n([\s\S]*?)```/.exec(a.text);
+      const code = (m ? m[1] : a.text).trim();
+      if (!code) throw new Error(tr('The AI wrote no tests.'));
+      this.setReq({ tests: code });
+      this.scriptTab.set('post');
+      const n = (code.match(/pm\.test\(/g) ?? []).length;
+      this.genNote.set(tr('✦ {0} tests written by the AI ({1}) into the Tests script (After response). Check them and Save the request to keep them.', n, a.model) + (a.removed ? ' ' + tr('{0} secrets were removed before sending.', a.removed) : ''));
+      this.resTab.set('tests');
+    } catch (e) { this.genNote.set(errText(e)); this.resTab.set('tests'); }
+    this.genBusy.set(false); this.aiBusy.set(false);
+  }
+  readonly netOpen = signal(false);
+  certSoon(r: HResponse) { const e = r.net?.certExpires; return !!e && new Date(e).getTime() - Date.now() < 30 * 864e5; }
+  saveResMenu(ev: MouseEvent) {
+    const r = this.res(); if (!r) return;
+    this.ui.showMenu(ev, [
+      { label: 'Save Response to File…', icon: 'save', action: () => void this.saveRes(r) },
+      { label: 'Save as Example…', icon: 'save', disabled: !!r.base64, action: () => void this.saveExample(r) },
+      { label: 'Copy Body', icon: 'copy', disabled: !!r.base64, action: () => this.copy(r.body) },
+    ]);
+  }
+  readonly loadOpen = signal(false);
+  readonly loadRunning = signal(false);
+  readonly loadStats = signal<HLoadStats | null>(null);
+  loadCount = 100;
+  loadPar = 10;
+  private offLoad?: () => void;
+  async runLoad() {
+    if (this.loadRunning()) return;
+    this.loadRunning.set(true); this.loadStats.set(null);
+    this.offLoad ??= this.backend.on('http:load', (s: HLoadStats) => { if (this.loadRunning()) this.loadStats.set(s); });
+    try { this.loadStats.set(await this.backend.httpLoadTest(this.sendReq(), Math.max(1, Math.min(100000, +this.loadCount || 1)), Math.max(1, Math.min(200, +this.loadPar || 1)))); }
+    catch (e) { this.ui.toast(errText(e), 'error'); }
+    this.loadRunning.set(false);
+  }
+  stopLoad() { void this.backend.httpLoadStop().catch(() => {}); }
+  sparkPts(l: number[]) {
+    if (!l.length) return '';
+    const mx = Math.max(...l, 1), step = l.length > 1 ? 300 / (l.length - 1) : 0;
+    return l.map((v, i) => `${(i * step).toFixed(1)},${(48 - (v / mx) * 46).toFixed(1)}`).join(' ');
+  }
+  /** For the AI panel opened from this tab: the request, its collection and the last answer. */
+  private aiContext(): { label: string; text: string } | null {
+    const dr = this.draft(), d = dr.req, r = this.res();
+    if (!d.url.trim()) return null;
+    const coll = this.colls().find(c => c.id === dr.coll);
+    const text = [`The API Client's open request: ${d.method} ${d.url}` + (d.name ? ` ("${d.name}")` : ''),
+      dr.coll ? `Saved in collection ${coll?.name ?? dr.coll} (id ${dr.coll}), request id ${dr.id}${dr.dirty ? ' (with unsaved changes)' : ''}.` : 'Not saved in a collection.',
+      this.envName() ? `Environment: ${this.envName()}.` : '', this.path() ? `API session: ${this.path()}.` : '',
+      d.headers?.length ? 'Headers:\n' + d.headers.filter(h => !h.off && h.key).map(h => `${h.key}: ${/auth|token|key|secret|cookie/i.test(h.key) ? '•••' : h.value}`).join('\n') : '',
+      d.body?.raw ? 'Body:\n' + d.body.raw.slice(0, 3000) : '', d.preScript ? 'Pre-request script:\n' + d.preScript : '', d.tests ? 'Tests:\n' + d.tests : '',
+      r ? `Last answer: ${r.statusText || r.error}, ${r.ms} ms\n${r.base64 ? '(binary)' : r.body.slice(0, 4000)}` : 'Not sent yet.'].filter(Boolean).join('\n\n');
+    return { label: `${d.method} ${d.name || shortPath(d.url)}`, text };
+  }
+
   async clearHistory() { await this.backend.httpClearHistory().catch(() => {}); this.history.set([]); }
   copy(t: string) { void navigator.clipboard?.writeText(t).then(() => this.ui.toast(tr('Copied'), 'success')).catch(() => {}); }
   size(n: number) { return n < 1024 ? n + ' B' : n < 1 << 20 ? (n / 1024).toFixed(1) + ' KB' : (n / (1 << 20)).toFixed(1) + ' MB'; }
   isJson(r: HResponse) { const t = r.body.trimStart(); return /json/i.test(r.contentType ?? '') || t.startsWith('{') || t.startsWith('['); }
-  keys(o: Record<string, string>) { return Object.keys(o); }
+  keys(o: Record<string, unknown>) { return Object.keys(o); }
   shortUrl(u: string) { return shortPath(u); }
   phases(r: HResponse) {
     const t = r.timing, total = Math.max(t.total, 0.001);
@@ -1687,6 +2209,8 @@ export class ApiClient implements OnInit, OnDestroy {
   }
 }
 
+function readSecs(): Record<string, boolean> { try { return JSON.parse(localStorage.getItem('tw.api.secs') || '{}'); } catch { return {}; } }
+function readNum(k: string, d: number): number { try { const v = localStorage.getItem(k); return v === null || v === '' || isNaN(+v) ? d : +v; } catch { return d; } }
 function readMono(): boolean { try { return localStorage.getItem('tw.api.mono') === '1'; } catch { return false; } }
 
 function readEnv(): string { try { return localStorage.getItem('tw.api.environment') ?? ''; } catch { return ''; } }

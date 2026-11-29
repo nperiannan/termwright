@@ -434,7 +434,28 @@ func (s Store) path(id string) (string, error) {
 	if id == "" || idClean.MatchString(id) || strings.HasPrefix(id, ".") {
 		return "", fmt.Errorf("bad collection id %q", id)
 	}
-	return filepath.Join(s.Dir, id+".json"), nil
+	return realName(s.Dir, id+".json"), nil
+}
+
+// realName is dir/name with the name's case as on disk: on a case-insensitive disk (macOS, Windows)
+// "DL2R1.json" opens "dl2r1.json", and the id must still be the file's own.
+func realName(dir, name string) string {
+	p := filepath.Join(dir, name)
+	if _, err := os.Stat(p); err != nil {
+		return p
+	}
+	ents, _ := os.ReadDir(dir)
+	for _, e := range ents {
+		if e.Name() == name {
+			return p
+		}
+	}
+	for _, e := range ents {
+		if strings.EqualFold(e.Name(), name) {
+			return filepath.Join(dir, e.Name())
+		}
+	}
+	return p
 }
 
 // List the collections by name.
@@ -469,7 +490,7 @@ func (s Store) Get(id string) (Collection, error) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, fmt.Errorf("collection %s: %w", id, err)
 	}
-	c.ID = id
+	c.ID = strings.TrimSuffix(filepath.Base(p), ".json")
 	if c.Requests == nil {
 		c.Requests = []Request{}
 	}

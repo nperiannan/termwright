@@ -16,7 +16,9 @@
       &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } } }
 }
 .main { flex: 1; display: flex; min-height: 0; }
-.tree { flex: none; min-width: 0; border-right: 1px solid var(--border); }
+.tree { flex: none; min-width: 0; border-right: 1px solid var(--border); overflow: hidden; transition: width .2s ease; }
+.tree.folded { border-right-width: 0; }
+@media (prefers-reduced-motion: reduce) { .tree { transition: none; } }
 .main.tree-right { flex-direction: row-reverse; .tree { border-right: 0; border-left: 1px solid var(--border); }
   .tree-rail { border-right: 0; border-left: 1px solid var(--border); } }
 /* shown in place of a hidden Session Manager, on its side */

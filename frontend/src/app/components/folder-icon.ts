@@ -11,7 +11,8 @@ export const FOLDER_LEVEL_COLORS = ['#e5a93b', '#a970ff', '#4f9cf7', '#14b8c6', 
 export const FOLDER_SCHEMES = {
   vivid: FOLDER_LEVEL_COLORS,
   soft: ['#d2a654', '#9d7ee0', '#5f9be3', '#2fa7b2', '#d47aa6', '#94c25a'],
-  steel: ['#6d8db3', '#7e9bbf', '#8fa8c9', '#9db4d1', '#abbfd8', '#b8c9de'],
+  amber: ['#fbbf24', '#f5ad1b', '#f59e0b', '#e8920c', '#d97f0a', '#c46d08'],
+  coral: ['#fb7185', '#fa6e6a', '#f9694f', '#f9663b', '#f97316', '#ea6a10'],
 } as const;
 
 export function folderColor(depth: number, env = ''): string {

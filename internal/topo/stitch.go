@@ -221,6 +221,38 @@ func Build(devs []Device, prev *Map, now time.Time) Map {
 		}
 	}
 
+	// a neighbour not known by its MAC, address or name (its own name or MAC was not read as its neighbours
+	// know it): the device of the map that hears this one back on the port the neighbour names is it - the two
+	// ends of one cable. Only when exactly one device does; else it stays a neighbour of its own (issue #6).
+	for _, c := range order {
+		if c.remote >= 0 || c.nrp == "" {
+			continue
+		}
+		hit := -1
+		for j := range devs {
+			if j == c.dev || devs[j].Err != "" {
+				continue
+			}
+			o := claims[[2]string{itoa(j), c.nrp}]
+			if o == nil || o.remote != c.dev || (o.nrp != "" && o.nrp != c.np) {
+				continue
+			}
+			if hit >= 0 {
+				hit = -2
+				break
+			}
+			hit = j
+		}
+		if hit >= 0 {
+			c.remote = hit
+			if c.n.Chassis != "" { // what its neighbours call it, for the next neighbour that gives only that
+				if _, ok := f.mac[c.n.Chassis]; !ok {
+					f.mac[c.n.Chassis] = hit
+				}
+			}
+		}
+	}
+
 	// a claim the other end contradicts is old: the fresher of the two wins; with no age, the port's owner wins
 	dead := map[*claim]bool{}
 	for _, c := range order {

@@ -115,13 +115,23 @@ const PAGE_NAMES: Record<Page, string> = { general: 'General', folders: 'Files &
                 <div class="pair">
                 <div class="f"><label>Folder colours</label>
                 <div>
-                  <div class="seg w3"><button type="button" [class.on]="!s.folderColors" (click)="s.folderColors = ''">Soft</button><button type="button" [class.on]="s.folderColors === 'vivid'" (click)="s.folderColors = 'vivid'">Vivid</button><button type="button" [class.on]="s.folderColors === 'steel'" (click)="s.folderColors = 'steel'">Steel blue</button></div>
-                  <div class="hint">Folders by level, and the environment tags (PROD, LAB…): soft tones with tinted tags, bright colours with solid tags, or blue-grey with outlined tags.</div>
+                  <div class="seg w3"><button type="button" [class.on]="!s.folderColors" (click)="s.folderColors = ''">Soft</button><button type="button" [class.on]="s.folderColors === 'vivid'" (click)="s.folderColors = 'vivid'">Vivid</button><button type="button" [class.on]="s.folderColors === 'amber'" (click)="s.folderColors = 'amber'">Amber</button><button type="button" [class.on]="s.folderColors === 'coral'" (click)="s.folderColors = 'coral'">Coral</button></div>
+                  <div class="hint">Folders by level, and the environment tags (PROD, LAB…): soft tones, bright colours with solid tags, or all amber or all coral (tinted tags).</div>
                 </div></div>
                 <div class="f"><label>Session properties</label>
                 <div>
                   <div class="seg w2"><button type="button" [class.on]="!s.sessionEditor" (click)="s.sessionEditor = ''">Side panel</button><button type="button" [class.on]="s.sessionEditor === 'window'" (click)="s.sessionEditor = 'window'">Full window</button></div>
                   <div class="hint">Where a session's properties open. The side panel shows the main settings, with More Options… for every page; the full window shows every page at once.</div>
+                </div></div>
+                <div class="f"><label>Wide tabs</label>
+                <div>
+                  <label class="inline-check"><input type="checkbox" name="ahs" [ngModel]="!!s.autoHideSessions" (ngModelChange)="s.autoHideSessions = $event" /> Fold the Session Manager away while a NetBench, API, Syslog or SNMP tab is open</label>
+                  <div class="hint">More room for those tabs. A Session Manager you have hidden stays hidden; one that is shown comes back on any other tab, and its Sessions strip opens it for as long as you stay on those tabs.</div>
+                </div></div>
+                <div class="f"><label>Start page cards</label>
+                <div>
+                  <label class="inline-check"><input type="checkbox" name="hhc" [ngModel]="!!s.showHomeCards" (ngModelChange)="s.showHomeCards = $event" /> Show the Favourites and Recent session cards</label>
+                  <div class="hint">Off by default: the start page shows the buttons and the search box only.</div>
                 </div></div>
                 <div class="f"><label>Start page buttons</label>
                 <div>

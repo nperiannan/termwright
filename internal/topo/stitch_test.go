@@ -249,3 +249,27 @@ func TestCompare(t *testing.T) {
 		t.Fatalf("missing %+v unexpected %+v", miss, extra)
 	}
 }
+
+// Issue #6: three switches cabled in a triangle; B's own name and MAC were not read as its neighbours know it
+// (its session is named "lab-b", the switches call it "SW-B"), so it was drawn twice: once as itself, once as a
+// "neighbour" ghost. The two ends of each cable now find each other by their ports.
+func TestTriangleNoDuplicate(t *testing.T) {
+	A := Device{Session: "a", Name: "SW-A", SysName: "SW-A", OS: "exos", Chassis: "00:04:96:00:00:0a",
+		Neighbors: []Neighbor{{Proto: LLDP, LocalPort: "1", RemotePort: "1", Name: "SW-B", Chassis: "00:04:96:00:00:0b", Age: 5},
+			{Proto: LLDP, LocalPort: "2", RemotePort: "1", Name: "SW-C", Chassis: "00:04:96:00:00:0c", Age: 5}}}
+	B := Device{Session: "b", Name: "lab-b", OS: "exos", // nothing of its own read: not its name, not its MAC
+		Neighbors: []Neighbor{{Proto: LLDP, LocalPort: "1", RemotePort: "1", Name: "SW-A", Chassis: "00:04:96:00:00:0a", Age: 5},
+			{Proto: LLDP, LocalPort: "2", RemotePort: "2", Name: "SW-C", Chassis: "00:04:96:00:00:0c", Age: 5}}}
+	C := Device{Session: "c", Name: "SW-C", SysName: "SW-C", OS: "exos", Chassis: "00:04:96:00:00:0c",
+		Neighbors: []Neighbor{{Proto: LLDP, LocalPort: "1", RemotePort: "2", Name: "SW-A", Chassis: "00:04:96:00:00:0a", Age: 5},
+			{Proto: LLDP, LocalPort: "2", RemotePort: "2", Name: "SW-B", Chassis: "00:04:96:00:00:0b", Age: 5}}}
+	m := Build([]Device{A, B, C}, nil, t0)
+	for _, n := range m.Nodes {
+		if n.Ghost {
+			t.Errorf("ghost %q: a switch of the map drawn twice", n.Name)
+		}
+	}
+	if len(m.Nodes) != 3 || len(m.Links) != 3 {
+		t.Fatalf("want 3 nodes and 3 links, got %d and %d: %+v", len(m.Nodes), len(m.Links), m.Nodes)
+	}
+}

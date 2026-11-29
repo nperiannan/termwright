@@ -233,6 +233,8 @@ type Settings struct {
 	SFTPFollowTerminal  bool                 `json:"sftpFollowTerminal"`       // SFTP tabs follow the terminal folder
 	SFTPFollowUser      bool                 `json:"sftpFollowUser"`           // SFTP tabs browse as the terminal's user (root via sudo)
 	SessionManagerRight bool                 `json:"sessionManagerRight"`      // Session Manager on the right side of the window
+	AutoHideSessions    bool                 `json:"autoHideSessions"`         // the Session Manager folds away while a NetBench, API, Syslog or SNMP tab is active (and comes back after)
+	ShowHomeCards       bool                 `json:"showHomeCards"`            // the Favourites / Recent cards on the start page (off by default: a plain start page)
 	VaultAddr           string               `json:"vaultAddr,omitempty"`      // HashiCorp Vault URL for vault:// references ("" = $VAULT_ADDR)
 	KeyPassphrases      []string             `json:"keyPassphrases,omitempty"` // key files whose passphrase is in the OS keychain (no secrets here)
 	UpdateChannel       string               `json:"updateChannel"`            // stable | nightly | off
@@ -419,7 +421,7 @@ func Defaults(dataDir string) Settings {
 		ConfirmClose:    true,
 		ShowButtonBar:   true,
 		ShowCommandWin:  false,
-		ShowSessionTree: true,
+		ShowSessionTree: false, // the Session Manager starts folded away to its strip; View → Session Manager (or the strip) opens it
 		Buttons: []Button{
 			{Label: "show version", Send: `show version\r`},
 			{Label: "Ctrl+C", Send: `\x03`},

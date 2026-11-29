@@ -144,3 +144,14 @@ func TestEmuSameVersion(t *testing.T) {
 		t.Fatal("versions")
 	}
 }
+
+func TestEmuTopUpSerialSIM(t *testing.T) {
+	imgs := []emu.Image{{Name: "Fabric Engine", Persona: &emu.PersonaDef{File: "/intflash/__vm_config.yaml"}}}
+	prof := []emu.Image{{Name: "Fabric Engine", Persona: &emu.PersonaDef{File: "/intflash/__vm_config.yaml", SerialSIM: true}}}
+	if up, _ := emuTopUp(imgs, prof); !up || !imgs[0].Persona.SerialSIM {
+		t.Fatal("serialSim not given to the image")
+	}
+	if s := imgs[0].Persona.SerialFor("SB032111G-00415"); s != "SIM11G0-0415" {
+		t.Fatal(s)
+	}
+}

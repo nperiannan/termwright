@@ -4,6 +4,54 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+## 0.47.0 (2026-11-29)
+
+- Welcome: *Reset to default settings…* lists every preference that is not the default (what it is now, what the default is; Appearance, Layout, Terminal and Behaviour), all ticked - *Reset N Settings* puts the ticked ones back, untick to keep. Sessions, accounts, passwords, folders, buttons, snippets, device types, paths, teams and sync are never listed or changed.
+
+- NetBench: an image can say it needs KVM (*needsKvm* in the pack; the Fabric Engine digital twin does - its crypto self-test crashes in software emulation and the switch reboots in a loop). Starting, restarting or sending Back to Day 0 such a switch on a host without /dev/kvm asks first, naming the switches and the fix (nested virtualization, Hosts → Check Again, or another host); *Start anyway* goes on. The persona failure text no longer blames a "first boot only" rule.
+
+- Folder colours: four choices - *Soft* (the default), *Vivid*, *Amber* and *Coral* (all folders in amber or coral tones, tinted environment tags); *Steel blue* is gone (an install that had it shows Soft), and the Session Manager's folder glass is amber instead of blue. Settings → General → Appearance and the Welcome screen.
+
+- Layout: a new install starts with the Session Manager hidden (its Sessions strip opens it) and a plain start page - the Favourites and Recent cards are off until turned on. Options → Appearance (and the Welcome screen) has *Show the Session Manager*, *Fold it away on NetBench, API, Syslog and SNMP tabs* and *Show the Favourites and Recent cards*. The fold is smooth, only ever hides a Session Manager that was shown, never shows a hidden one, brings it back on any other tab, and the Sessions strip opens it for as long as you stay on those tabs. Existing installs keep their Session Manager setting; the cards are off for everyone until turned on.
+
+- NetBench, Fabric Engine / VOSS digital twin: a persona can write a second file with the first (*extra* in the image profile: its own template, and the folder its filesystem is mounted on). The image keeps its own copy of the identity in /boot/flash/net.conf and, when that exists, never reads __vm_config.yaml, so a switch picked as 5520-48T still started as 5520-24T; the pack now writes that file too, and Back to Day 0 writes both into the new disk.
+
+- Fixed: a Fabric Engine switch ignored its persona and came up as 5520-24T: images made before the extreme pack said *serialSim* wrote a serial such as SB032111G-00415 into the persona file, and the switch accepts only SIMxxxx-xxxx. Those images now get the setting; use Back to Day 0 on switches that show "no persona".
+
+- NetBench: the hosts box (the ★ host chip) is as wide as its table, so CPU, RAM, disk and network show without scrolling; it scrolls only when the window is narrower.
+
+### API Client: response tools, AI tests, resizable panes
+
+- **✦ Generate Tests**: on the response bar and under *Tests* when a request has none - the AI reads the request and its last answer and writes `pm.test` checks (status, time, body shape, key values, the error body) into the request's Tests script; **Send to run them**.
+- **🌐 Network**: the server's and this computer's address, protocol, TLS version and cipher, the certificate (name, issuer, expiry) and the time of each step.
+- **⚡ Load test**: send a request many times, N at once; live progress, errors, avg/p50/p95/p99, min/max, req/s, a latency chart and the status codes; Stop at any time (no scripts, no history; Production changes refused).
+- **💾 Save Response ▾** on the response bar (to a file, as an example, copy the body).
+- The request body is coloured as you type (JSON, XML, HTML; `{{variables}}` in green).
+- The AI panel opened from an API Client tab knows the open request, its collection, environment and last answer.
+- **Generate Tests from an OpenAPI document** (APIs / Specs): the AI writes a test collection, one folder per group (tag) you choose - create a resource, retrieve it, list it, update it and check the change, delete it and check it is gone, plus negative checks - with the ids passed from step to step in collection variables; then **Run It Now…** in the collection runner. Only each group's operations and the schemas they use are sent to the AI.
+- **Generate Tests** on a request now writes 5 to 8 checks of the answer it gives, none inside an `if`, so every test runs; the Tests tab says how many tests in a script did not run (inside `if` / `else`).
+- The method list (GET, POST, … WebSocket, gRPC) is shown in each method's colour.
+- Fixed: **Generate Tests** from a collection request's menu showed nothing until the request had been sent; its progress and result now show under Tests at once.
+- Light theme: a darker green for `{{variables}}` with a value and for the chosen environment, so they read on light backgrounds.
+- **Side panel as folding sections**, as in Postman: Collections, Environments, APIs / Specs, Mock Servers, Monitors and History, each remembering whether it is open, with one filter for all. An environment opens in a tab next to the requests to edit in place (Use, Export, Save; a dot marks changes not saved), replacing the Manage Environments dialog.
+- **APIs / Specs**: an imported OpenAPI or Swagger document is kept as well as its collection - its Operations, an editable Definition, **Update Collection** (adds the operations the collection lacks; requests already there keep their changes), Export and Delete (the collection stays).
+- **Path variables** in the URL (`/auth-token/:generate`) are coloured, with a hover box to type the value (also under Params → Path Variables); `{{variables}}` in Params values are coloured with the same hover box.
+- Right-click in the URL: **Set as Variable…** (the selection becomes `{{name}}`), Cut, Copy, Paste, Encode/Decode URI Component, Select All.
+- **⋯** on hover for requests and folders in Collections (Open in a New Tab, Ask AI, Generate Tests, Copy as cURL, Copy URL, Rename, Duplicate, Delete; Run Folder, New Request Here); clearer expand/collapse arrows.
+- Save Request closes only with Save or Cancel (or Esc), not by clicking outside.
+- The response bar is cleaner: status, time and size in one readable line, and Material icons for Network, Load test, Save Response, Generate Tests and More.
+- Fixed: on macOS (a case-insensitive disk) finding an environment or collection by a differently-cased name could give it the wrong id.
+- Right-click on text in the request body: **Set as Variable…**, **Ask AI**, Cut, Copy, Paste, **EncodeURIComponent**, **DecodeURIComponent**, Select All; in the response: Set as Variable…, Ask AI, Copy, Copy Body, copy URI-encoded or decoded.
+- The side panel's width and the split between request and response can be dragged (double-click resets; both kept). History is folded by default; right-click a History item → **Save to a Collection…**. Save Request's name is optional (empty: method and path).
+
+
+- **API Client: hover a {{variable}} to see and change it**, as in Postman: its value (a secret one stays hidden - type to replace it), where it comes from (Environment, Collection, Globals, API session) and Save, in the URL and the authorization fields.
+- **API Client: deleting an environment no longer seems to do nothing.** It leaves the list at once; its secret values are removed from the credential store in the background (macOS can stop to ask for permission after a new build).
+
+- **API Client: edit an environment's variables in full.** Each variable has ✎ Edit: its whole value and description open below it, and a secret one says a value is saved (never shown) - type a new one to replace it, or leave it empty to keep it.
+
+- **Network Map: a switch is no longer drawn twice** ([#6](https://github.com/nperiannan/termwright/issues/6)). When a mapped switch's own name or MAC was not read as its neighbours know it (its session named differently from its system name, or its MAC not read), its neighbours' view of it became a second, "neighbour" node. The two ends of each cable now find each other by their ports, so it is one switch with all its links.
+
 ## 0.46.0 (2026-11-28)
 
 - **The Lab is now NetBench.** The menu that held the emulated and simulated labs is called **NetBench** - Termwright's virtual network bench - with **Emulated Network** (real images on KVM hosts) and **Simulated Network** (instant simulated switches); tab titles, Help → NetBench Workflow… and the guides follow. Nothing else changes: the Session Manager folders, saved topologies, the local API (`/api/v1/lab`), `termwright lab …` and the AI tools keep their names, so scripts and connected AI apps go on working.

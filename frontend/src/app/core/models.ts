@@ -136,7 +136,7 @@ export interface EmuServerView { settings: EmuServer; addr: string; mgmt: string
 export interface EmuBoard { key: string; name: string; arch: string; machine: string; cpu: string; flash: number[]; defMb: number; psram?: number[] | null; sample?: string; }
 /** The host key of this computer: it runs microcontrollers only (Espressif's QEMU, macOS or Linux). */
 export const LOCAL_HOST = '@this-computer';
-export interface EmuImage { id: string; name: string; file: string; fileName: string; size: number; sha256: string; deviceType: string; board?: string; flashMb?: number; cpus: number; ram: number; nics: number; nic: string; portMacs?: string; disk: string; portName: string; ready: string; login: string; password?: string; prompt: string; day0: string[] | null; answers: EmuAnswer[] | null; extra: string; source: string; serial: string; addrCmd: string; dhcpOn?: string[] | null; portAddr?: string[] | null; addrSet?: string[] | null; persona?: EmuPersonaDef | null; version?: string;
+export interface EmuImage { needsKvm?: boolean; id: string; name: string; file: string; fileName: string; size: number; sha256: string; deviceType: string; board?: string; flashMb?: number; cpus: number; ram: number; nics: number; nic: string; portMacs?: string; disk: string; portName: string; ready: string; login: string; password?: string; prompt: string; day0: string[] | null; answers: EmuAnswer[] | null; extra: string; source: string; serial: string; addrCmd: string; dhcpOn?: string[] | null; portAddr?: string[] | null; addrSet?: string[] | null; persona?: EmuPersonaDef | null; version?: string;
   hasPassword?: boolean; onHost?: boolean; upload?: string; missing?: boolean;  url?: string; md5?: string; page?: string; download?: string; disks?: { slot: string; fileName: string; file: string; sha256: string; size: number; url?: string; md5?: string; page?: string; bus?: string }[] | null; }
 export interface EmuGroup { template?: string; diskGb?: number; model?: string; module?: string; serialStart?: string; macStart?: string; image: string; count: number; names: string; cpus?: number; ram?: number; role?: string; }
 export interface EmuDupRequest { ids: string[]; count: number; cables: boolean; start: boolean; /** "image", "" = the software it runs, "config". */ mode?: string; }
@@ -169,7 +169,7 @@ export interface Settings {
   suggestKey?: string; suggestNoLibrary?: boolean; suggestUntyped?: boolean;
   /** SSH: a changed host key is saved and accepted (null = on). */
   acceptChangedHostKeys?: boolean | null; confirmClose: boolean;
-  sessionEditor?: '' | 'window'; language?: string; layout?: string; style?: string; iconFinish?: '' | 'glacier' | 'flat'; compactRows?: boolean; highlightStyle?: string; welcomeSeen?: string; iconStyle?: string; quickButtons?: '' | 'keycap' | 'glow'; folderColors?: '' | 'vivid' | 'steel'; mapLook?: string; nameAfterDevice?: '' | 'auto' | 'off'; nameFormat?: '' | 'model' | 'octet'; deviceFacts?: Record<string, Record<string, string>> | null; showButtonBar: boolean; hideTerminalBar?: boolean; showCommandWindow: boolean; showSessionManager: boolean; sessionManagerRight?: boolean;
+  sessionEditor?: '' | 'window'; language?: string; layout?: string; style?: string; iconFinish?: '' | 'glacier' | 'flat'; compactRows?: boolean; highlightStyle?: string; welcomeSeen?: string; iconStyle?: string; quickButtons?: '' | 'keycap' | 'glow'; folderColors?: '' | 'vivid' | 'amber' | 'coral'; mapLook?: string; nameAfterDevice?: '' | 'auto' | 'off'; nameFormat?: '' | 'model' | 'octet'; deviceFacts?: Record<string, Record<string, string>> | null; showButtonBar: boolean; hideTerminalBar?: boolean; showCommandWindow: boolean; showSessionManager: boolean; sessionManagerRight?: boolean; autoHideSessions?: boolean; showHomeCards?: boolean;
   sftpCwdAuto?: boolean; sftpFollowTerminal?: boolean; sftpFollowUser?: boolean;
   pasteLineDelayMs: number; buttons: Button[]; recentSessions: string[];
   favorites?: string[] | null; lastConnected?: Record<string, string> | null; showReachability?: boolean; reachFolder?: string;
@@ -592,7 +592,13 @@ export interface HTestResult { name: string; pass: boolean; error?: string; }
 export interface HCookie { name: string; value: string; domain?: string; path?: string; expires?: string; httpOnly?: boolean; secure?: boolean; }
 export interface HResponse { status: number; statusText: string; proto?: string; headers: HKV[]; body: string; base64?: boolean; contentType?: string; size: number; truncated?: boolean;
   ms: number; timing: { dns: number; connect: number; tls: number; firstByte: number; total: number }; method: string; url: string; reqHeaders: HKV[]; reqBody?: string;
-  cookies?: HCookie[]; tests?: HTestResult[]; logs?: string[]; vars?: Record<string, string>; error?: string; skipped?: boolean; envSet?: Record<string, string>; globalSet?: Record<string, string>; collSet?: Record<string, string>; }
+  cookies?: HCookie[]; tests?: HTestResult[]; logs?: string[]; vars?: Record<string, string>; error?: string; skipped?: boolean; envSet?: Record<string, string>; globalSet?: Record<string, string>; collSet?: Record<string, string>; net?: HNet; }
+export interface HNet { remote?: string; local?: string; reused?: boolean; tls?: string; cipher?: string; certSubject?: string; certIssuer?: string; certExpires?: string; }
+export interface HSpec { id: string; name: string; version?: string; kind: string; format: string; collection?: string; imported: string; updated?: string; operations: number; }
+export interface HSpecOp { method: string; path: string; name: string; folder?: string; }
+export interface HSpecTag { tag: string; operations: number; }
+export interface HSpecView { spec: HSpec; text: string; ops: HSpecOp[]; err?: string; }
+export interface HLoadStats { done: number; total: number; errors: number; avg: number; min: number; max: number; p50: number; p95: number; p99: number; rps: number; codes: Record<string, number>; series: number[]; running: boolean; stopped?: boolean; firstErr?: string; }
 export interface HSendRequest { session?: string; env?: string; collection?: string; environment?: string; request: HRequest; vars?: Record<string, string>; timeout?: number; noRedirects?: boolean; confirmed?: boolean; }
 export interface HRunStep { iteration: number; id: string; name: string; method: string; url: string; status: number; ms: number; tests?: HTestResult[]; error?: string; pass: boolean; }
 export interface HRunResult { steps: HRunStep[]; passed: number; failed: number; tests: number; ms: number; stopped?: boolean; }

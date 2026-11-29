@@ -5,6 +5,7 @@ import { Tabs, TabView } from './tabs.service';
 import { LabView, SessionNode } from './models';
 import { envInfo, envOf } from './env';
 import { tr } from './i18n';
+import { ApiContext } from './api-context.service';
 
 /**
  * The AI panel: chats (kept on this computer), what goes with a question
@@ -122,6 +123,7 @@ export class AIChat {
   private backend = inject(Backend);
   private ui = inject(Ui);
   private tabs = inject(Tabs);
+  private apiCtx = inject(ApiContext);
 
   readonly open = signal(false);
   readonly dock = signal<Dock>((store(KEY_DOCK) as Dock) || 'right');
@@ -227,9 +229,23 @@ export class AIChat {
     const term = t && t.kind === 'terminal' ? t : null;
     const l: Ctx[] = [];
     const sel = (opts.text || (term ? this.tabs.selectionText(term.id) : '')).trimEnd();
-    if (sel && term) l.push(this.mkCtx('selection', term, sel));
+    const api = t && t.kind === 'api' && !opts.text ? this.apiCtx.get?.() : null;
+    if (api) l.push(this.mkCtx('file', t, api.text, api.label));
+    else if (sel && term) l.push(this.mkCtx('selection', term, sel));
     else if (term && !opts.suggest) { const all = this.tabs.bufferText(term.id); if (all.trim()) l.push(this.mkCtx('terminal', term, all)); }
     if (!this.busy()) this.ctxs.set(l);
+  }
+
+  /** Opens the panel with this text (a selection in the API Client) as the context, with the open request when there is one. */
+  askAbout(label: string, text: string) {
+    this.show(true);
+    this.view.set('chat');
+    if (this.busy()) return;
+    const t = this.tabs.active() ?? null, l: Ctx[] = [];
+    const api = t && t.kind === 'api' ? this.apiCtx.get?.() : null;
+    if (api) l.push(this.mkCtx('file', t, api.text, api.label));
+    l.push(this.mkCtx('selection', null, text, label));
+    this.ctxs.set(l);
   }
 
   newChat() { if (this.busy()) return; this.currentId.set(''); this.view.set('chat'); this.error.set(''); this.start(); }

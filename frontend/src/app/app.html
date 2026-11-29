@@ -59,8 +59,13 @@
 
 <div class="main" [class.tree-right]="settings()?.sessionManagerRight">
   @if (settings()?.showSessionManager) {
-    <aside class="tree" [style.width.px]="treeWidth()"><app-session-tree /></aside>
-    <div class="vsplit" (mousedown)="startDrag($event, 'tree')"></div>
+    <aside class="tree" [class.folded]="treeFolded()" [style.width.px]="treeFolded() ? 0 : treeWidth()" [attr.inert]="treeFolded() ? '' : null"><app-session-tree /></aside>
+    @if (treeFolded()) {
+      <button type="button" class="tree-rail" title="Show the Session Manager" (click)="treePeek.set(true)">
+        <app-icon name="tree" /><span>Sessions</span></button>
+    } @else {
+      <div class="vsplit" (mousedown)="startDrag($event, 'tree')"></div>
+    }
   } @else {
     <button type="button" class="tree-rail" title="Show the Session Manager" (click)="action('toggle-session-manager')">
       <app-icon name="tree" /><span>Sessions</span></button>
@@ -140,6 +145,7 @@
                 </button>
               }
             </div>
+            @if (settings()?.showHomeCards) {
             @for (sec of [{ t: 'Favourites', l: homeFavs(), more: false }, { t: 'Recent', l: homeRecent(), more: true }]; track sec.t) {
               @if (sec.l.length) {
                 <h3>{{ sec.t }} <span class="hlinks">@if (sec.more && recentMore()) { <a (click)="showAllRecent.set(!showAllRecent())">{{ showAllRecent() ? 'Show less' : 'Show all' }}</a> }
@@ -175,6 +181,7 @@
               <div class="home-empty"><span class="ei"><app-icon name="history" [size]="20" /></span>
                 <div><b>No sessions yet</b><span>Sessions you connect to show up here. Star a session in the Session Manager to keep it at the top.</span></div>
                 <button (click)="action('quick-connect')"><app-icon name="quick" [size]="14" />Connect</button></div>
+            }
             }
             <footer class="home-foot">
               <div class="hf-s">Built for the people who design, operate, and troubleshoot networks.</div>
@@ -283,6 +290,7 @@
   @case ('export') { <app-export-dialog /> }
   @case ('about') { <app-about /> }
   @case ('welcome') { <app-welcome /> }
+  @case ('resetSettings') { <app-settings-reset /> }
   @case ('labWorkflow') { <app-lab-workflow /> }
   @case ('factTeach') { <app-fact-teach /> }
   @case ('shortcuts') { <app-about /> }

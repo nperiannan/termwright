@@ -2971,13 +2971,28 @@ func (a *App) emuStart(host string, ids []string) {
 	type pw struct {
 		v      emu.VM
 		script string
+		extra  []string // the scripts of the persona's other files (an image's own copy of its identity)
 		hash   string
 	}
 	var writes []pw
 	for _, v := range vms {
 		if im := ptrs[v.Image]; im != nil && im.Persona != nil && v.Persona != nil {
-			if txt, err := im.Persona.Render(v, v.Persona); err == nil && txt != "" && emu.Hash(txt) != v.Persona.Applied {
-				writes = append(writes, pw{v, l.WriteFileScriptAt(v, im.Persona.File, txt, emuPersonaAt[v.Image], im.Persona.FSHas...), emu.Hash(txt)})
+			if txt, err := im.Persona.Render(v, v.Persona); err == nil && txt != "" {
+				all, extra := txt, []string(nil)
+				for i := range im.Persona.Extra {
+					xt, mount, rel, xerr := im.Persona.ExtraFor(i, v, v.Persona)
+					if xerr != nil {
+						err = xerr
+						break
+					}
+					all += "\x00" + xt
+					extra = append(extra, l.WriteFileInScript(v, mount, rel, xt, im.Persona.Extra[i].FSHas...))
+				}
+				if err == nil && emu.Hash(all) != v.Persona.Applied {
+					writes = append(writes, pw{v, l.WriteFileScriptAt(v, im.Persona.File, txt, emuPersonaAt[v.Image], im.Persona.FSHas...), extra, emu.Hash(all)})
+				} else if err != nil {
+					emuLab.errs[v.ID] = err.Error()
+				}
 			} else if err != nil {
 				emuLab.errs[v.ID] = err.Error()
 			}
@@ -2994,6 +3009,7 @@ func (a *App) emuStart(host string, ids []string) {
 		_, _ = a.emuRun(host, prep, 5*time.Minute)
 		// six at a time (each runs a small libguestfs VM on the host): 34 copies no longer wait minutes for one another
 		outs, errs := make([]string, len(writes)), make([]error, len(writes))
+		xinfo := make([][]string, len(writes)) // where the persona's other files went
 		var wg sync.WaitGroup
 		sem := make(chan struct{}, 6)
 		for i, w := range writes {
@@ -3003,6 +3019,20 @@ func (a *App) emuStart(host string, ids []string) {
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				outs[i], errs[i] = a.emuRun(host, w.script, 5*time.Minute)
+				for _, xs := range w.extra { // the persona's other files, once the first is in: a failure shows instead of its "ok"
+					if errs[i] != nil || !strings.HasPrefix(lastLine(outs[i]), "ok ") {
+						break
+					}
+					xo, xe := a.emuRun(host, xs, 5*time.Minute)
+					switch {
+					case xe != nil:
+						errs[i] = xe
+					case !strings.HasPrefix(lastLine(xo), "ok "):
+						outs[i] = "fail (second persona file) " + strings.TrimPrefix(lastLine(xo), "fail ")
+					default:
+						xinfo[i] = append(xinfo[i], strings.TrimPrefix(lastLine(xo), "ok "))
+					}
+				}
 			}()
 		}
 		wg.Wait()
@@ -3027,6 +3057,9 @@ func (a *App) emuStart(host string, ids []string) {
 					emuPersonaAt[w.v.Image] = f[1] + " " + at + " " + how
 				}
 				emuEv(w.v.ID, "ok", "persona "+emuLab.pinfo[w.v.ID]+", read back")
+				for _, x := range xinfo[i] {
+					emuEv(w.v.ID, "ok", "persona's other file written to "+x+", read back")
+				}
 				delete(emuLab.personaTried, w.v.ID)
 				delete(emuLab.perr, w.v.ID)
 			case strings.Contains(out, "no filesystem") && !emuLab.personaTried[w.v.ID]:
@@ -3995,7 +4028,7 @@ func (a *App) emuCheckPersona(ctx context.Context, c *emu.Console, im *emu.Image
 			ls = emu.CleanConsole(ls)
 			switch {
 			case strings.Contains(ls, base):
-				where = fmt.Sprintf("; %s is in %s on the switch, so it read it and kept its first model: this image may take a persona only on its very first boot - Back to Day 0 writes it before that", base, dir)
+				where = fmt.Sprintf("; %s is in %s on the switch, so it is there, but the image kept its first model: it may keep its own copy of the identity elsewhere (the pack's second persona file, as the one for /boot/flash/net.conf of a Fabric Engine image) - load the newest pack, then Back to Day 0 writes both files before the first boot", base, dir)
 			case strings.Contains(strings.ToLower(ls), "no such") || strings.Contains(strings.ToLower(ls), "invalid") || strings.Contains(strings.ToLower(ls), "error"):
 			default:
 				where = fmt.Sprintf("; %s is not in %s on the switch: it was written to another filesystem of the disk", base, dir)
@@ -5723,6 +5756,9 @@ func emuTopUp(imgs []emu.Image, prof []emu.Image) (changed bool, pw []string) {
 			if im.MgmtMACAlign == 0 && p.MgmtMACAlign > 0 {
 				im.MgmtMACAlign, im.MgmtMACOffset, changed = p.MgmtMACAlign, p.MgmtMACOffset, true
 			}
+			if !im.NeedsKVM && p.NeedsKVM {
+				im.NeedsKVM, changed = true, true
+			}
 			if im.TCGCPU == "" && p.TCGCPU != "" {
 				im.TCGCPU, changed = p.TCGCPU, true
 			}
@@ -5763,6 +5799,13 @@ func emuTopUp(imgs []emu.Image, prof []emu.Image) (changed bool, pw []string) {
 			}
 			if p.Persona != nil && im.Persona != nil && len(im.Persona.FSHas) == 0 && len(p.Persona.FSHas) > 0 {
 				im.Persona.FSHas, changed = p.Persona.FSHas, true
+			}
+			// the image takes only SIMxxxx-xxxx serials (images made before the pack said so wrote others, and the switch ignored the whole file)
+			if p.Persona != nil && im.Persona != nil && !im.Persona.SerialSIM && p.Persona.SerialSIM {
+				im.Persona.SerialSIM, changed = true, true
+			}
+			if p.Persona != nil && im.Persona != nil && len(im.Persona.Extra) == 0 && len(p.Persona.Extra) > 0 {
+				im.Persona.Extra, changed = p.Persona.Extra, true
 			}
 		}
 	}

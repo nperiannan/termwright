@@ -8,7 +8,7 @@
 :root {
   --bg: #1e1f22; --chrome: #26272b; --panel: #222327; --tab: #2b2c31; --border: #36373d;
   --text: #dcdde1; --muted: #8b8e96; --hover: #303138; --selected: #2c3b55; --accent: #4f9cf7;
-  --folder: #d9b45a; --folder-from: #38bdf8; --folder-to: #818cf8; --ok: #43c46b; --warn: #e5b33b; --danger: #d9534f;
+  --folder: #d9b45a; --folder-from: #fbbf24; --folder-to: #f59e0b; --ok: #43c46b; --warn: #e5b33b; --danger: #d9534f;
   --input-bg: #18191c; --shadow: 0 8px 30px rgba(0, 0, 0, .45);
   --mono: Menlo, 'Termwright Mono', Consolas, 'Courier New', monospace;
   // interface font and text size (Global Options → General); 13 px system font by default
@@ -26,8 +26,9 @@
 :root.light {
   --bg: #f4f5f7; --chrome: #e9eaee; --panel: #fbfbfc; --tab: #e1e3e8; --border: #cfd2d8;
   --text: #22252b; --muted: #6a6f78; --hover: #e2e5eb; --selected: #d6e5fb; --accent: #1f6fd6;
-  --folder: #b88a1b; --folder-from: #0ea5e9; --folder-to: #6366f1; --input-bg: #ffffff; --shadow: 0 8px 30px rgba(0, 0, 0, .18);
+  --folder: #b88a1b; --folder-from: #f59e0b; --folder-to: #d97706; --input-bg: #ffffff; --shadow: 0 8px 30px rgba(0, 0, 0, .18);
   --surface: #ffffff; --surface-2: #f3f4f7; --line: #e1e3e8; --faint: #9a9fa8;
+  --ok: #15803d; /* a darker green that reads on the light backgrounds */
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -279,8 +280,7 @@ details.adv { margin-top: 16px; border-top: 1px solid var(--border); padding-top
 
 /* environment tags (PROD, LAB…) by the folder colour scheme (Settings → General → Folder colours):
    vivid = solid; soft = tinted; steel blue = outlined. The tag's text colour is the environment's colour. */
-:root.fc-soft .envtag { background: color-mix(in srgb, currentColor 15%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
-:root.fc-steel .envtag { background: transparent !important; box-shadow: inset 0 0 0 1px currentColor; }
+:root.fc-soft .envtag, :root.fc-amber .envtag, :root.fc-coral .envtag { background: color-mix(in srgb, currentColor 15%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
 
 /* the lab canvas: the panels of hubs, L2 switches and clouds, the clients list (kept here: the workspace's own styles are at their budget) */
 app-lab-workspace {
@@ -383,6 +383,8 @@ select.fs:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px;
 .m-GET { --mc: #16a34a; } .m-POST { --mc: #d97706; } .m-PUT { --mc: #2563eb; } .m-PATCH { --mc: #7c3aed; } .m-DELETE { --mc: #dc2626; } .m-HEAD, .m-OPTIONS { --mc: #64748b; }
 :root:not(.light) .m-GET { --mc: #34d399; } :root:not(.light) .m-POST { --mc: #fbbf24; } :root:not(.light) .m-PUT { --mc: #60a5fa; } :root:not(.light) .m-PATCH { --mc: #c084fc; } :root:not(.light) .m-DELETE { --mc: #f87171; } :root:not(.light) .m-HEAD, :root:not(.light) .m-OPTIONS { --mc: #94a3b8; }
 select.method { color: var(--mc); font-weight: 700; border-color: color-mix(in srgb, var(--mc) 55%, transparent); background-color: color-mix(in srgb, var(--mc) 13%, var(--input-bg)); }
+/* the method list (app-combo) in the same colours */
+.lb.mopt { color: var(--mc, var(--text)); font-weight: 600; } .m-WS, .m-GRPC { --mc: #0891b2; } :root:not(.light) .m-WS, :root:not(.light) .m-GRPC { --mc: #22d3ee; }
 select.method option { color: var(--text); background: var(--input-bg); font-weight: 400; }
 /* segmented buttons: the focus ring only for the keyboard, so a clicked button does not look chosen */
 .seg button:focus:not(:focus-visible) { outline: none; box-shadow: none; }
@@ -397,3 +399,7 @@ select.method option { color: var(--text); background: var(--input-bg); font-wei
 .ctx-menu .item.live .mi { color: var(--danger); animation: twlive 1.2s ease-in-out infinite; }
 .ctx-menu .item.live .mi svg { fill: currentColor; }
 @keyframes twlive { 50% { opacity: .25; } }
+
+/* the Session Manager's folder glass follows the folder colour scheme */
+:root.fc-coral { --folder-from: #fb7185; --folder-to: #f97316; }
+:root.light.fc-coral { --folder-from: #f43f5e; --folder-to: #ea580c; }

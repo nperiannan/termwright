@@ -1940,3 +1940,26 @@ func (a *App) ScreenReply(id string, snap *term.ScreenSnap) {
 		}
 	}
 }
+
+// SettingsDiff lists the preferences that are not the defaults (Welcome → Reset to default settings).
+func (a *App) SettingsDiff() ([]config.PrefDiff, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	return config.PrefDiffs(a.cfg.Get(), a.cfg.Defaults()), nil
+}
+
+// SettingsReset puts the given preferences back to their defaults and returns the settings. Only the
+// preferences of config.Prefs can be reset: sessions, accounts, passwords, folders, buttons, snippets,
+// device types, paths, teams and sync are never touched.
+func (a *App) SettingsReset(keys []string) (config.Settings, error) {
+	if err := a.ready(); err != nil {
+		return config.Settings{}, err
+	}
+	s := a.cfg.Get()
+	config.ResetPrefs(&s, a.cfg.Defaults(), keys)
+	if err := a.SaveSettings(s); err != nil {
+		return config.Settings{}, err
+	}
+	return a.cfg.Get(), nil
+}

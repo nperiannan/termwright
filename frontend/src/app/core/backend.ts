@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import type { EmuDupRequest, EmuHostStat, LabEvent, TestbedMeta, TestSuiteDefaults, TestWeb, TestWebAction, WebResult, WebPick, TestbedDevice, TestExpect, WebStatus, TestBooking, TestTrends, TestProc, TestProcInfo, TemplateSpec, SNMPRow, HMockInfo, APIMonitor, APIMonitorState, SNMPDashboard, SNMPDashPoll, SNMPSimState, TestApproval, TopoPlan, TopoRequest, TopoResult, LayoutRequest, LayoutResult, TestCase, TestCaseInfo, TestRunReport, TestsTree, TestsGitInfo, TestSchedule, TestScheduleView, IntegrationsConfig, TestTable, TestHistory } from './models';
 import { EmuEngines, EmuHostNIC, EmuTrex,
   EmuServer, EmuServerView,
-  AccountInfo, EmuBoard, EmuTrafficTemplate, LabNote, EmuCapture, EmuCompNet, EmuPacket, EmuMatrix, EmuRemoveInfo, EmuRemoveHostReq, JumpUse, LocalNet, RemoteDesktopRun,  SerialPortInfo, DeviceFacts, AppInfo, BackupFile, ExportReport, BackupStatus, CheckRun, FileEntry, HistoryEntry, FileFilter, ImportOptions, ImportResult, MovedDevice, PromptReply, RecordingData, RecordingInfo, RemoteInfo, SmartCardInfo, Session, SessionNode, Settings, TabInfo, UpdateStatus, ImportSource, SettingsSummary, TeamConn, TeamDetails, TeamInfo, TeamPushItem, TeamPushResult, TeamView, SyncStatus, AIAnswer, AISettings, AIStatus, FileServersView, FileServersSettings, ServedFile, FSAddress, MCPInfo, FirewallState, NCResult, IperfInfo, IperfTest, DeviceName, LabView, LabRequest, LabLink, LabOutput, LabPack, EmuHost, EmuImage, EmuInstallRequest, EmuRequest, EmuTemplate, EmuPersona, EmuTopoInfo, EmuTester, EmuStream, EmuTrafficView, LabHubDetail, EmuRouting, EmuRoutingView, EmuRadiusView, EmuRunRow, EmuToolStep, EmuPacketDetail, EmuTest, EmuTestRun, EmuChange, SNMPRequest, SNMPResult, SNMPMibNode, SNMPModule, SNMPSecretState, SNMPTrapState, SNMPTrapsView, HSendRequest, HResponse, HWsOpen, HWsMessage, HGrpcSchema, HCollection, HCollectionInfo, HRunRequest, HRunResult, HHistoryItem, HRequest, AISkill, HEnv, HVar, HHostCookies, SyslogSettings, SyslogState, SyslogMsg, SyslogRule, SyslogQuery, SyslogSendIn } from './models';
+  AccountInfo, EmuBoard, EmuTrafficTemplate, LabNote, EmuCapture, EmuCompNet, EmuPacket, EmuMatrix, EmuRemoveInfo, EmuRemoveHostReq, JumpUse, LocalNet, RemoteDesktopRun,  SerialPortInfo, DeviceFacts, AppInfo, BackupFile, ExportReport, BackupStatus, CheckRun, FileEntry, HistoryEntry, FileFilter, ImportOptions, ImportResult, MovedDevice, PromptReply, RecordingData, RecordingInfo, RemoteInfo, SmartCardInfo, Session, SessionNode, Settings, TabInfo, UpdateStatus, ImportSource, SettingsSummary, TeamConn, TeamDetails, TeamInfo, TeamPushItem, TeamPushResult, TeamView, SyncStatus, AIAnswer, AISettings, AIStatus, FileServersView, FileServersSettings, ServedFile, FSAddress, MCPInfo, FirewallState, NCResult, IperfInfo, IperfTest, DeviceName, LabView, LabRequest, LabLink, LabOutput, LabPack, EmuHost, EmuImage, EmuInstallRequest, EmuRequest, EmuTemplate, EmuPersona, EmuTopoInfo, EmuTester, EmuStream, EmuTrafficView, LabHubDetail, EmuRouting, EmuRoutingView, EmuRadiusView, EmuRunRow, EmuToolStep, EmuPacketDetail, EmuTest, EmuTestRun, EmuChange, SNMPRequest, SNMPResult, SNMPMibNode, SNMPModule, SNMPSecretState, SNMPTrapState, SNMPTrapsView, HSendRequest, HResponse, HLoadStats, HSpec, HSpecView, HSpecTag, HWsOpen, HWsMessage, HGrpcSchema, HCollection, HCollectionInfo, HRunRequest, HRunResult, HHistoryItem, HRequest, AISkill, HEnv, HVar, HHostCookies, SyslogSettings, SyslogState, SyslogMsg, SyslogRule, SyslogQuery, SyslogSendIn } from './models';
 
 /* The Wails runtime injects window.go (bound Go methods) and window.runtime. */
 type GoApp = Record<string, (...args: unknown[]) => Promise<unknown>>;
@@ -56,6 +56,8 @@ export class Backend {
   downloadCount() { return this.call<number>('DownloadCount'); }
   quit() { return this.call<void>('Quit'); }
   getSettings() { return this.call<Settings>('GetSettings'); }
+  settingsDiff() { return this.call<{ key: string; label: string; group: string; current: string; default: string }[] | null>('SettingsDiff'); }
+  settingsReset(keys: string[]) { return this.call<Settings>('SettingsReset', keys); }
   accountsInfo() { return this.call<AccountInfo[] | null>('AccountsInfo'); }
   accountSessions(name: string) { return this.call<string[] | null>('AccountSessions', name); }
   renameAccount(oldName: string, newName: string) { return this.call<void>('RenameAccount', oldName, newName); }
@@ -425,6 +427,17 @@ export class Backend {
   httpVariables(r: HSendRequest) { return this.call<HVar[]>('HTTPVariables', r); }
   httpCookies(session: string) { return this.call<HHostCookies[]>('HTTPCookies', session); }
   httpDeleteCookie(session: string, host: string, name: string) { return this.call<void>('HTTPDeleteCookie', session, host, name); }
+  httpSpecs() { return this.call<HSpec[]>('HTTPSpecs'); }
+  httpSpec(id: string) { return this.call<HSpecView>('HTTPSpec', id); }
+  httpSaveSpec(id: string, text: string) { return this.call<HSpecView>('HTTPSaveSpec', id, text); }
+  httpDeleteSpec(id: string) { return this.call<void>('HTTPDeleteSpec', id); }
+  httpSpecSync(id: string) { return this.call<string>('HTTPSpecSync', id); }
+  httpSpecTags(id: string) { return this.call<HSpecTag[]>('HTTPSpecTags', id); }
+  httpSpecFlow(id: string, tag: string, extra: string) { return this.call<HRequest[]>('HTTPSpecFlow', id, tag, extra); }
+  httpSpecFlowSave(id: string, name: string, reqs: HRequest[]) { return this.call<HCollection>('HTTPSpecFlowSave', id, name, reqs); }
+  httpSpecExport(id: string) { return this.call<string>('HTTPSpecExport', id); }
+  httpLoadTest(send: HSendRequest, count: number, parallel: number) { return this.call<HLoadStats>('HTTPLoadTest', { send, count, parallel }); }
+  httpLoadStop() { return this.call<void>('HTTPLoadStop'); }
   httpSaveResponse(body: string, base64: boolean, name: string) { return this.call<string>('HTTPSaveResponse', body, base64, name); }
   // ---- SNMP ----
   snmpRun(r: SNMPRequest) { return this.call<SNMPResult>('SNMPRun', r); }

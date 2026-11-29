@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -51,7 +52,7 @@ func (s EnvStore) Get(id string) (Environment, error) {
 	if err := json.Unmarshal(b, &e); err != nil {
 		return e, fmt.Errorf("environment %s: %w", id, err)
 	}
-	e.ID = id
+	e.ID = strings.TrimSuffix(filepath.Base(p), ".json")
 	if e.Vars == nil {
 		e.Vars = []EnvVar{}
 	}

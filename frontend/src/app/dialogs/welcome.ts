@@ -48,7 +48,7 @@ interface FileKind { label: string; title: string; filters: FileFilter[]; folder
             <div class="seg qbs">
               @for (f of fcs; track f.v) {
                 <button type="button" [class.on]="(ui.settings()?.folderColors || '') === f.v" (click)="ui.patchSettings({ folderColors: f.v })">
-                  <span class="fcs">@for (c of f.c; track $index) { <i [style.background]="c"></i> }<em [class]="'tg ' + (f.v || 'soft')" [style.color]="f.v === 'vivid' ? '#fff' : f.t" [style.background]="f.v === 'vivid' ? f.t : ''">PROD</em></span><small>{{ f.label }}</small></button>
+                  <span class="fcs">@for (c of f.c; track $index) { <i [style.background]="c"></i> }<em [class]="'tg ' + (f.v === 'vivid' ? 'vivid' : 'soft')" [style.color]="f.v === 'vivid' ? '#fff' : f.t" [style.background]="f.v === 'vivid' ? f.t : ''">PROD</em></span><small>{{ f.label }}</small></button>
               }
             </div>
             <div class="lbl">Session properties open in</div>
@@ -71,6 +71,12 @@ interface FileKind { label: string; title: string; filters: FileFilter[]; folder
                   <span [class]="'qb ' + (q.v || 'slab')"><i></i>Connect</span><small>{{ q.label }}</small></button>
               }
             </div>
+            <div class="lbl">Layout</div>
+            <label class="wchk"><input type="checkbox" [checked]="!!ui.settings()?.showSessionManager" (change)="ui.patchSettings({ showSessionManager: $any($event.target).checked })" /> Show the Session Manager</label>
+            <label class="wchk"><input type="checkbox" [checked]="!!ui.settings()?.autoHideSessions" (change)="ui.patchSettings({ autoHideSessions: $any($event.target).checked })" /> Fold it away on NetBench, API, Syslog and SNMP tabs</label>
+            <label class="wchk"><input type="checkbox" [checked]="!!ui.settings()?.showHomeCards" (change)="ui.patchSettings({ showHomeCards: $any($event.target).checked })" /> Show the Favourites and Recent cards on the start page</label>
+            <div class="lbl">Defaults</div>
+            <button type="button" class="reset" (click)="resetAll()" title="Lists every setting that is not the default, so you can put them back">Reset to default settings…</button>
           
         }
         @case (1) {
@@ -186,7 +192,8 @@ interface FileKind { label: string; title: string; filters: FileFilter[]; folder
     .fcs { display: inline-flex; align-items: center; gap: 4px; i { width: 14px; height: 11px; border-radius: 2px 3px 3px 3px; } }
     .fcs .tg { font-style: normal; font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
     .fcs .tg.soft { background: color-mix(in srgb, currentColor 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
-    .fcs .tg.steel { box-shadow: inset 0 0 0 1px currentColor; }
+    .reset { margin: 2px 0 4px; }
+    .wchk { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; color: var(--text); cursor: pointer; }
     /* small samples of the start page buttons */
     .seg.qbs button { height: 70px; gap: 6px; }
     .qb { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 7px; color: var(--text);
@@ -254,10 +261,11 @@ export class Welcome {
     { v: 'system', label: 'System', icon: 'theme-system' },
   ];
   readonly sizes = UI_SIZES;
-  readonly fcs: { v: '' | 'vivid' | 'steel'; label: string; c: string[]; t: string }[] = [
+  readonly fcs: { v: '' | 'vivid' | 'amber' | 'coral'; label: string; c: string[]; t: string }[] = [
     { v: '', label: 'Soft', c: ['#d2a654', '#9d7ee0', '#5f9be3'], t: '#d2575b' },
     { v: 'vivid', label: 'Vivid', c: ['#e5a93b', '#a970ff', '#4f9cf7'], t: '#e5484d' },
-    { v: 'steel', label: 'Steel blue', c: ['#6d8db3', '#8fa8c9', '#abbfd8'], t: '#bd5a5f' },
+    { v: 'amber', label: 'Amber', c: ['#fbbf24', '#f59e0b', '#d97f0a'], t: '#d2575b' },
+    { v: 'coral', label: 'Coral', c: ['#fb7185', '#f9694f', '#f97316'], t: '#d2575b' },
   ];
   readonly qbs: { v: '' | 'keycap' | 'glow'; label: string }[] = [{ v: '', label: 'Raised' }, { v: 'keycap', label: 'Keycaps' }, { v: 'glow', label: 'Glow cards' }];
   readonly theme = computed(() => { const t = this.ui.settings()?.theme; return t === 'light' || t === 'dark' ? t : 'system'; });
@@ -317,6 +325,12 @@ export class Welcome {
   }
 
   moreImport() { this.finish('import'); }
+
+  /** Lists the settings that are not the default (they can be put back, one by one). */
+  resetAll() {
+    this.ui.patchSettings({ welcomeSeen: WELCOME_VERSION });
+    this.ui.open('resetSettings');
+  }
 
   finish(then?: 'discover' | 'import') {
     this.ui.patchSettings({ welcomeSeen: WELCOME_VERSION });

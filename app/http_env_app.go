@@ -117,7 +117,9 @@ func (a *App) HTTPDeleteEnvironment(id string) error {
 	if err := a.httpEnvStore().Delete(id); err != nil {
 		return err
 	}
-	_ = secrets.Delete(httpEnvKey(id))
+	// its secret values: in the background - the OS credential store can stop to ask for permission (macOS after
+	// a new build), and the environment is gone already
+	go func() { _ = secrets.Delete(httpEnvKey(id)) }()
 	return nil
 }
 

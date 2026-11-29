@@ -127,18 +127,34 @@ export class LabService {
     if (ok) { this.kind.set('emu'); await this.ui.refreshTree(); }
     return ok;
   }
-  async start(ids: string[] = []) { const ok = await this.run(() => (this.e ? this.backend.emuStart(ids) : this.backend.labStart(ids))); await this.ui.refreshTree(); return ok; }
+  /** Switches of images the pack says need KVM (their crypto self-test crashes in software emulation) that would run on a host without /dev/kvm. */
+  private noKvm(ids: string[], running: boolean): string[] {
+    const s = this.emu();
+    const need = new Set((s?.images ?? []).filter(i => i.needsKvm).map(i => i.id));
+    if (!s || !need.size) return [];
+    const kvm = (h: string) => (s.hosts ?? []).find(x => x.session === h)?.info?.kvm === 'yes' || (h === s.host && !!s.kvm);
+    return (s.devices ?? []).filter(d => !!d.image && need.has(d.image) && (running || !d.running) && (!ids.length || ids.includes(d.id)) && !kvm(d.host ?? s.host ?? '')).map(d => d.hostname);
+  }
+  /** True when it is fine to go on: no such switch, or the user chose to start it anyway. */
+  private async kvmOk(ids: string[], running = false): Promise<boolean> {
+    if (!this.e) return true;
+    const bad = this.noKvm(ids, running);
+    if (!bad.length) return true;
+    const names = bad.length > 3 ? bad.slice(0, 3).join(', ') + ' ' + tr('and {0} more', bad.length - 3) : bad.join(', ');
+    return this.ui.confirm(tr('No KVM on the host'), tr('{0} runs on a host without /dev/kvm. This image usually does not boot there: its crypto self-test crashes in software emulation and the switch reboots in a loop. Turn on nested virtualization on the host (Hosts → Check Again), or move it to a host with KVM. Start it anyway?', names), tr('Start anyway'), true);
+  }
+  async start(ids: string[] = []) { if (!(await this.kvmOk(ids))) return false; const ok = await this.run(() => (this.e ? this.backend.emuStart(ids) : this.backend.labStart(ids))); await this.ui.refreshTree(); return ok; }
   shutDown(ids: string[] = []) { return this.run(() => this.backend.emuShutDown(ids)); }
   setFast(on: boolean) { return this.run(() => this.backend.emuSetFast(on), on ? 'Fast start on - Stop saves the switches’ running state' : 'Fast start off - the switches boot each time'); }
   stop(ids: string[] = []) { return this.run(() => (this.e ? this.backend.emuStop(ids) : this.backend.labStop(ids))); }
-  restart(ids: string[]) { return this.run(() => this.backend.emuRestart(ids)); }
+  async restart(ids: string[]) { if (!(await this.kvmOk(ids, true))) return false; return this.run(() => this.backend.emuRestart(ids)); }
   checkpoint(id: string, note = '') { return this.run(() => this.backend.emuCheckpoint(id, note), 'Checkpoint taken'); }
   restoreCheckpoint(id: string, tag: string) { return this.run(() => this.backend.emuCheckpointRestore(id, tag), 'Restored to the checkpoint'); }
   removeCheckpoint(id: string, tag: string) { return this.run(() => this.backend.emuCheckpointRemove(id, tag)); }
   setCheckpoints(on: boolean) { return this.run(() => this.backend.emuSetCheckpoints(on)); }
   setDNS(servers: string[]) { return this.run(() => this.backend.emuSetDNS(servers), 'Name servers set - devices get them when they start'); }
   setMgmt(mgmt: string, mgmtNet = '') { return this.run(() => this.backend.emuSetMgmt(mgmt, mgmtNet), 'Management changed - it applies when the switches start'); }
-  reset(ids: string[]) { return this.run(() => this.backend.emuReset(ids), 'Back to day 0: the switches boot as new'); }
+  async reset(ids: string[]) { if (!(await this.kvmOk(ids, true))) return false; return this.run(() => this.backend.emuReset(ids), 'Back to day 0: the switches boot as new'); }
   /** Asks running switches which model they are, and keeps it (clears a persona error that was wrong). */
   checkPersona(ids: string[]) { return this.run(() => this.backend.emuCheckPersonaNow(ids), ids.length === 1 ? 'Persona checked - see the Events' : 'Personas checked - see the Events'); }
   /** Copies emulated switches (the next names, serials and MACs); true when done. */
