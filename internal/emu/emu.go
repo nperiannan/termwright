@@ -67,6 +67,7 @@ type Image struct {
 	LagSet          map[string][]string `json:"lagSet,omitempty"`          // CLI commands that make a LAG, per mode ("lacp", "static"): {id} {name} {ports} {master} {first} {last}
 	LagDel          []string            `json:"lagDel,omitempty"`          // CLI commands that remove a LAG (the same names)
 	TCGCPU          string              `json:"tcgCpu,omitempty"`
+	NeedsKVM        bool                `json:"needsKvm,omitempty"`      // the image does not boot without /dev/kvm (the pack says so): starting it on a host without asks first
 	Facts           []Fact              `json:"facts,omitempty"`         // CLI commands that read the switch's software version and serial number after it booted
 	MgmtMACAlign    int                 `json:"mgmtMacAlign,omitempty"`  // the OS takes its management MAC from its first NIC's address rounded down to this block (a power of two; 0 = it uses the NIC's address)
 	PackNIC         string              `json:"packNic,omitempty"`       // the device pack's network card the image last took (a newer pack's default replaces it once; the user's own choice stays)

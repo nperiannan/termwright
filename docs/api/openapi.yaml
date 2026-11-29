@@ -7534,6 +7534,9 @@ components:
                         type: string
                 tcgCpu:
                     type: string
+                needsKvm:
+                    description: 'the image does not boot without /dev/kvm (the pack says so): starting it on a host without asks first'
+                    type: boolean
                 facts:
                     description: CLI commands that read the switch's software version and serial number after it booted
                     type:

@@ -4028,7 +4028,7 @@ func (a *App) emuCheckPersona(ctx context.Context, c *emu.Console, im *emu.Image
 			ls = emu.CleanConsole(ls)
 			switch {
 			case strings.Contains(ls, base):
-				where = fmt.Sprintf("; %s is in %s on the switch, so it read it and kept its first model: this image may take a persona only on its very first boot - Back to Day 0 writes it before that", base, dir)
+				where = fmt.Sprintf("; %s is in %s on the switch, so it is there, but the image kept its first model: it may keep its own copy of the identity elsewhere (the pack's second persona file, as the one for /boot/flash/net.conf of a Fabric Engine image) - load the newest pack, then Back to Day 0 writes both files before the first boot", base, dir)
 			case strings.Contains(strings.ToLower(ls), "no such") || strings.Contains(strings.ToLower(ls), "invalid") || strings.Contains(strings.ToLower(ls), "error"):
 			default:
 				where = fmt.Sprintf("; %s is not in %s on the switch: it was written to another filesystem of the disk", base, dir)
@@ -5755,6 +5755,9 @@ func emuTopUp(imgs []emu.Image, prof []emu.Image) (changed bool, pw []string) {
 			}
 			if im.MgmtMACAlign == 0 && p.MgmtMACAlign > 0 {
 				im.MgmtMACAlign, im.MgmtMACOffset, changed = p.MgmtMACAlign, p.MgmtMACOffset, true
+			}
+			if !im.NeedsKVM && p.NeedsKVM {
+				im.NeedsKVM, changed = true, true
 			}
 			if im.TCGCPU == "" && p.TCGCPU != "" {
 				im.TCGCPU, changed = p.TCGCPU, true

@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- NetBench: an image can say it needs KVM (*needsKvm* in the pack; the Fabric Engine digital twin does - its crypto self-test crashes in software emulation and the switch reboots in a loop). Starting, restarting or sending Back to Day 0 such a switch on a host without /dev/kvm asks first, naming the switches and the fix (nested virtualization, Hosts → Check Again, or another host); *Start anyway* goes on. The persona failure text no longer blames a "first boot only" rule.
+
 - Folder colours: four choices - *Soft* (the default), *Vivid*, *Amber* and *Coral* (all folders in amber or coral tones, tinted environment tags); *Steel blue* is gone (an install that had it shows Soft), and the Session Manager's folder glass is amber instead of blue. Settings → General → Appearance and the Welcome screen.
 
 - Layout: a new install starts with the Session Manager hidden (its Sessions strip opens it) and a plain start page - the Favourites and Recent cards are off until turned on. Options → Appearance (and the Welcome screen) has *Show the Session Manager*, *Fold it away on NetBench, API, Syslog and SNMP tabs* and *Show the Favourites and Recent cards*. The fold is smooth, only ever hides a Session Manager that was shown, never shows a hidden one, brings it back on any other tab, and the Sessions strip opens it for as long as you stay on those tabs. Existing installs keep their Session Manager setting; the cards are off for everyone until turned on.
