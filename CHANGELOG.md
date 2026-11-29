@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- Fixed: a Fabric Engine switch ignored its persona and came up as 5520-24T: images made before the extreme pack said *serialSim* wrote a serial such as SB032111G-00415 into the persona file, and the switch accepts only SIMxxxx-xxxx. Those images now get the setting; use Back to Day 0 on switches that show "no persona".
+
 - NetBench: the hosts box (the ★ host chip) is as wide as its table, so CPU, RAM, disk and network show without scrolling; it scrolls only when the window is narrower.
 
 ### API Client: response tools, AI tests, resizable panes

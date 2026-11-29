@@ -5764,6 +5764,10 @@ func emuTopUp(imgs []emu.Image, prof []emu.Image) (changed bool, pw []string) {
 			if p.Persona != nil && im.Persona != nil && len(im.Persona.FSHas) == 0 && len(p.Persona.FSHas) > 0 {
 				im.Persona.FSHas, changed = p.Persona.FSHas, true
 			}
+			// the image takes only SIMxxxx-xxxx serials (images made before the pack said so wrote others, and the switch ignored the whole file)
+			if p.Persona != nil && im.Persona != nil && !im.Persona.SerialSIM && p.Persona.SerialSIM {
+				im.Persona.SerialSIM, changed = true, true
+			}
 		}
 	}
 	return changed, pw
