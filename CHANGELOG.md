@@ -6,19 +6,20 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## 0.47.0 (2026-11-29)
 
-- Welcome: *Reset to default settings…* lists every preference that is not the default (what it is now, what the default is; Appearance, Layout, Terminal and Behaviour), all ticked - *Reset N Settings* puts the ticked ones back, untick to keep. Sessions, accounts, passwords, folders, buttons, snippets, device types, paths, teams and sync are never listed or changed.
+A bigger **API Client** (response tools, tests written by the AI, a folding side panel, variables you can see and change on hover), **Fabric Engine switches in NetBench that take the model you pick** and ask before starting on a host without KVM, a **Session Manager that folds away** on wide tabs, **Reset to default settings** on the Welcome screen, and **Amber** and **Coral** folder colours.
 
-- NetBench: an image can say it needs KVM (*needsKvm* in the pack; the Fabric Engine digital twin does - its crypto self-test crashes in software emulation and the switch reboots in a loop). Starting, restarting or sending Back to Day 0 such a switch on a host without /dev/kvm asks first, naming the switches and the fix (nested virtualization, Hosts → Check Again, or another host); *Start anyway* goes on. The persona failure text no longer blames a "first boot only" rule.
-
-- Folder colours: four choices - *Soft* (the default), *Vivid*, *Amber* and *Coral* (all folders in amber or coral tones, tinted environment tags); *Steel blue* is gone (an install that had it shows Soft), and the Session Manager's folder glass is amber instead of blue. Settings → General → Appearance and the Welcome screen.
-
-- Layout: a new install starts with the Session Manager hidden (its Sessions strip opens it) and a plain start page - the Favourites and Recent cards are off until turned on. Options → Appearance (and the Welcome screen) has *Show the Session Manager*, *Fold it away on NetBench, API, Syslog and SNMP tabs* and *Show the Favourites and Recent cards*. The fold is smooth, only ever hides a Session Manager that was shown, never shows a hidden one, brings it back on any other tab, and the Sessions strip opens it for as long as you stay on those tabs. Existing installs keep their Session Manager setting; the cards are off for everyone until turned on.
+### NetBench: Fabric Engine switches and KVM
 
 - NetBench, Fabric Engine / VOSS digital twin: a persona can write a second file with the first (*extra* in the image profile: its own template, and the folder its filesystem is mounted on). The image keeps its own copy of the identity in /boot/flash/net.conf and, when that exists, never reads __vm_config.yaml, so a switch picked as 5520-48T still started as 5520-24T; the pack now writes that file too, and Back to Day 0 writes both into the new disk.
-
 - Fixed: a Fabric Engine switch ignored its persona and came up as 5520-24T: images made before the extreme pack said *serialSim* wrote a serial such as SB032111G-00415 into the persona file, and the switch accepts only SIMxxxx-xxxx. Those images now get the setting; use Back to Day 0 on switches that show "no persona".
-
+- NetBench: an image can say it needs KVM (*needsKvm* in the pack; the Fabric Engine digital twin does - its crypto self-test crashes in software emulation and the switch reboots in a loop). Starting, restarting or sending Back to Day 0 such a switch on a host without /dev/kvm asks first, naming the switches and the fix (nested virtualization, Hosts → Check Again, or another host); *Start anyway* goes on. The persona failure text no longer blames a "first boot only" rule.
 - NetBench: the hosts box (the ★ host chip) is as wide as its table, so CPU, RAM, disk and network show without scrolling; it scrolls only when the window is narrower.
+
+### Layout, colours and default settings
+
+- Welcome: *Reset to default settings…* lists every preference that is not the default (what it is now, what the default is; Appearance, Layout, Terminal and Behaviour), all ticked - *Reset N Settings* puts the ticked ones back, untick to keep. Sessions, accounts, passwords, folders, buttons, snippets, device types, paths, teams and sync are never listed or changed.
+- Layout: a new install starts with the Session Manager hidden (its Sessions strip opens it) and a plain start page - the Favourites and Recent cards are off until turned on. Options → Appearance (and the Welcome screen) has *Show the Session Manager*, *Fold it away on NetBench, API, Syslog and SNMP tabs* and *Show the Favourites and Recent cards*. The fold is smooth, only ever hides a Session Manager that was shown, never shows a hidden one, brings it back on any other tab, and the Sessions strip opens it for as long as you stay on those tabs. Existing installs keep their Session Manager setting; the cards are off for everyone until turned on.
+- Folder colours: four choices - *Soft* (the default), *Vivid*, *Amber* and *Coral* (all folders in amber or coral tones, tinted environment tags); *Steel blue* is gone (an install that had it shows Soft), and the Session Manager's folder glass is amber instead of blue. Settings → General → Appearance and the Welcome screen.
 
 ### API Client: response tools, AI tests, resizable panes
 
@@ -49,6 +50,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 - **API Client: deleting an environment no longer seems to do nothing.** It leaves the list at once; its secret values are removed from the credential store in the background (macOS can stop to ask for permission after a new build).
 
 - **API Client: edit an environment's variables in full.** Each variable has ✎ Edit: its whole value and description open below it, and a secret one says a value is saved (never shown) - type a new one to replace it, or leave it empty to keep it.
+
+### Network Map
 
 - **Network Map: a switch is no longer drawn twice** ([#6](https://github.com/nperiannan/termwright/issues/6)). When a mapped switch's own name or MAC was not read as its neighbours know it (its session named differently from its system name, or its MAC not read), its neighbours' view of it became a second, "neighbour" node. The two ends of each cable now find each other by their ports, so it is one switch with all its links.
 
