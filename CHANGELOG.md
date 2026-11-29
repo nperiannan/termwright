@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+## 0.47.0 (2026-11-29)
+
 - Welcome: *Reset to default settings…* lists every preference that is not the default (what it is now, what the default is; Appearance, Layout, Terminal and Behaviour), all ticked - *Reset N Settings* puts the ticked ones back, untick to keep. Sessions, accounts, passwords, folders, buttons, snippets, device types, paths, teams and sync are never listed or changed.
 
 - NetBench: an image can say it needs KVM (*needsKvm* in the pack; the Fabric Engine digital twin does - its crypto self-test crashes in software emulation and the switch reboots in a loop). Starting, restarting or sending Back to Day 0 such a switch on a host without /dev/kvm asks first, naming the switches and the fix (nested virtualization, Hosts → Check Again, or another host); *Start anyway* goes on. The persona failure text no longer blames a "first boot only" rule.
