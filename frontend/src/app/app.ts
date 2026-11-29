@@ -109,6 +109,12 @@ export class App implements OnInit {
   private cmdWin = viewChild(CommandWindow);
 
   readonly treeWidth = signal(this.loadNum('termwright.treeWidth', 260));
+  /** Options → Session Manager folds away on NetBench, API, Syslog and SNMP tabs: it stays as the user left it (a hidden one is never shown), only a shown one folds, and comes back on any other tab. */
+  private readonly wideTab = computed(() => { const k = this.tabs.active()?.kind; return k === 'lab' || k === 'api' || k === 'syslog' || k === 'snmp'; });
+  /** The user opened the folded Session Manager on a wide tab: it stays until another kind of tab is active. */
+  readonly treePeek = signal(false);
+  readonly treeFolded = computed(() => !!this.settings()?.showSessionManager && !!this.settings()?.autoHideSessions && this.wideTab() && !this.treePeek());
+  private readonly treePeekReset = effect(() => { if (!this.wideTab()) this.treePeek.set(false); });
   readonly cmdHeight = signal(this.loadNum('termwright.cmdHeight', 110));
   readonly findOpen = signal(false);
   findText = '';
