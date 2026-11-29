@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- NetBench, Fabric Engine / VOSS digital twin: a persona can write a second file with the first (*extra* in the image profile: its own template, and the folder its filesystem is mounted on). The image keeps its own copy of the identity in /boot/flash/net.conf and, when that exists, never reads __vm_config.yaml, so a switch picked as 5520-48T still started as 5520-24T; the pack now writes that file too, and Back to Day 0 writes both into the new disk.
+
 - Fixed: a Fabric Engine switch ignored its persona and came up as 5520-24T: images made before the extreme pack said *serialSim* wrote a serial such as SB032111G-00415 into the persona file, and the switch accepts only SIMxxxx-xxxx. Those images now get the setting; use Back to Day 0 on switches that show "no persona".
 
 - NetBench: the hosts box (the ★ host chip) is as wide as its table, so CPU, RAM, disk and network show without scrolling; it scrolls only when the window is narrower.

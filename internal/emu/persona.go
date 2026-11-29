@@ -33,6 +33,31 @@ type PersonaDef struct {
 	Check     string         `json:"check"`               // a CLI command whose output names the model once the persona took ("show version")
 	SerialMax int            `json:"serialMax,omitempty"` // the longest serial number the image takes: a longer one keeps its last characters
 	SerialSIM bool           `json:"serialSim,omitempty"` // the image takes only SIMxxxx-xxxx: any serial becomes that, from its last 8 letters and digits
+	Extra     []PersonaFile  `json:"extra,omitempty"`     // more files written with it (an image that keeps its own copy of the identity elsewhere)
+}
+
+// PersonaFile is a second file a persona writes into the disk, from its own template over PersonaData.
+type PersonaFile struct {
+	File     string   `json:"file"`            // its path in the VM (/boot/flash/net.conf)
+	Mount    string   `json:"mount"`           // where its filesystem is mounted in the VM (/boot): the file goes at File's place under it
+	Template string   `json:"template"`        // Go text/template over PersonaData
+	FSHas    []string `json:"fsHas,omitempty"` // names at the top of that filesystem, which pick it
+}
+
+// ExtraFor is the persona's extra file i as a file to write: its text and its place in its filesystem.
+func (d *PersonaDef) ExtraFor(i int, vm VM, p *Persona) (text, mount, rel string, err error) {
+	if d == nil || i < 0 || i >= len(d.Extra) {
+		return "", "", "", nil
+	}
+	x := d.Extra[i]
+	mount = path.Clean("/" + x.Mount)
+	rel = strings.TrimPrefix(path.Clean("/"+x.File), mount)
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "" || strings.HasPrefix(rel, "..") {
+		return "", "", "", fmt.Errorf("persona file %s is not under %s", x.File, x.Mount)
+	}
+	text, err = d.render(x.Template, vm, p)
+	return text, mount, rel, err
 }
 
 var simSerial = regexp.MustCompile(`^SIM[0-9A-Z]{4}-[0-9A-Z]{4}$`)
@@ -106,10 +131,17 @@ type PersonaData struct {
 
 // Render makes the persona file for a VM ("" when it has none).
 func (d *PersonaDef) Render(vm VM, p *Persona) (string, error) {
+	if d == nil {
+		return "", nil
+	}
+	return d.render(d.Template, vm, p)
+}
+
+func (d *PersonaDef) render(tpl string, vm VM, p *Persona) (string, error) {
 	if d == nil || p == nil || len(p.Slots) == 0 {
 		return "", nil
 	}
-	t, err := template.New("persona").Option("missingkey=zero").Parse(d.Template)
+	t, err := template.New("persona").Funcs(template.FuncMap{"contains": strings.Contains, "hasPrefix": strings.HasPrefix, "trimPrefix": strings.TrimPrefix}).Option("missingkey=zero").Parse(tpl)
 	if err != nil {
 		return "", fmt.Errorf("persona template: %w", err)
 	}
@@ -184,8 +216,17 @@ func (l *Lab) WriteFileScript(v VM, file, content string, has ...string) string 
 // ("<filesystem> <folder> <how>"): written straight there in one start of libguestfs (a third of the time),
 // else found again as WriteFileScript does.
 func (l *Lab) WriteFileScriptAt(v VM, file, content, known string, has ...string) string {
+	return l.writeFileIn(v, path.Dir(file), path.Base(file), content, known, has...)
+}
+
+// WriteFileInScript is WriteFileScriptAt for a file below its filesystem's mount point: mount is where
+// that filesystem is mounted in the VM, rel the file's path under it. The filesystem is the one has names.
+func (l *Lab) WriteFileInScript(v VM, mount, rel, content string, has ...string) string {
+	return l.writeFileIn(v, mount, rel, content, "", has...)
+}
+
+func (l *Lab) writeFileIn(v VM, dir, base, content, known string, has ...string) string {
 	disk := l.VMDir() + "/" + v.ID + ".qcow2"
-	dir, base := path.Dir(file), path.Base(file)
 	label := path.Base(dir)
 	tmp := l.VMDir() + "/" + v.ID + ".persona"
 	return fmt.Sprintf(`command -v guestfish >/dev/null 2>&1 || { echo "fail libguestfs-tools (guestfish) is not installed on the host: use Set Up QEMU/KVM"; exit 0; }

@@ -39,3 +39,33 @@ func TestPersonaSerialMax(t *testing.T) {
 		t.Fatalf("%q %v", out, err)
 	}
 }
+
+func TestPersonaExtraFile(t *testing.T) {
+	d := &PersonaDef{File: "/intflash/__vm_config.yaml", Template: "x",
+		Extra: []PersonaFile{{File: "/boot/flash/net.conf", Mount: "/boot", FSHas: []string{"grub", "flash"}, Template: `{
+	"voss-vm":	"yes",
+	"platform":	"{{with index .Slots 0}}{{if hasPrefix .Model "5520"}}X455{{trimPrefix .Model "5520"}}{{else}}{{.Model}}{{end}}{{end}}",
+{{- with index .Slots 0}}{{if .Serial}}
+	"serial_number":"{{.Serial}}",{{end}}{{end}}
+	"license-type":"{{if contains .Values.license "MACSEC"}}3{{else}}1{{end}}",
+}
+`}}}
+	p := &Persona{Slots: []Slot{{Model: "5520-48T", Serial: "SIM11G0-0415"}}, Values: map[string]string{"license": "PRD-5000-PRMR,PRD-5000-MACSEC"}}
+	txt, mount, rel, err := d.ExtraFor(0, VM{Name: "s"}, p)
+	if err != nil || mount != "/boot" || rel != "flash/net.conf" {
+		t.Fatalf("%q %q %v", mount, rel, err)
+	}
+	for _, w := range []string{`"platform":	"X455-48T"`, `"serial_number":"SIM11G0-0415"`, `"license-type":"3"`, `"voss-vm":	"yes"`} {
+		if !strings.Contains(txt, w) {
+			t.Errorf("missing %s in %s", w, txt)
+		}
+	}
+	if _, _, _, err := d.ExtraFor(1, VM{}, p); err != nil {
+		t.Fatal(err)
+	}
+	l := &Lab{Dir: "lab"}
+	s := l.WriteFileInScript(VM{ID: "v1"}, mount, rel, txt, "grub", "flash")
+	if !strings.Contains(s, "/flash/net.conf") && !strings.Contains(s, `"$at/flash/net.conf"`) && !strings.Contains(s, "flash/net.conf") {
+		t.Errorf("script does not write flash/net.conf")
+	}
+}

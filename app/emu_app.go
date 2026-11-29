@@ -2971,13 +2971,28 @@ func (a *App) emuStart(host string, ids []string) {
 	type pw struct {
 		v      emu.VM
 		script string
+		extra  []string // the scripts of the persona's other files (an image's own copy of its identity)
 		hash   string
 	}
 	var writes []pw
 	for _, v := range vms {
 		if im := ptrs[v.Image]; im != nil && im.Persona != nil && v.Persona != nil {
-			if txt, err := im.Persona.Render(v, v.Persona); err == nil && txt != "" && emu.Hash(txt) != v.Persona.Applied {
-				writes = append(writes, pw{v, l.WriteFileScriptAt(v, im.Persona.File, txt, emuPersonaAt[v.Image], im.Persona.FSHas...), emu.Hash(txt)})
+			if txt, err := im.Persona.Render(v, v.Persona); err == nil && txt != "" {
+				all, extra := txt, []string(nil)
+				for i := range im.Persona.Extra {
+					xt, mount, rel, xerr := im.Persona.ExtraFor(i, v, v.Persona)
+					if xerr != nil {
+						err = xerr
+						break
+					}
+					all += "\x00" + xt
+					extra = append(extra, l.WriteFileInScript(v, mount, rel, xt, im.Persona.Extra[i].FSHas...))
+				}
+				if err == nil && emu.Hash(all) != v.Persona.Applied {
+					writes = append(writes, pw{v, l.WriteFileScriptAt(v, im.Persona.File, txt, emuPersonaAt[v.Image], im.Persona.FSHas...), extra, emu.Hash(all)})
+				} else if err != nil {
+					emuLab.errs[v.ID] = err.Error()
+				}
 			} else if err != nil {
 				emuLab.errs[v.ID] = err.Error()
 			}
@@ -5767,6 +5782,9 @@ func emuTopUp(imgs []emu.Image, prof []emu.Image) (changed bool, pw []string) {
 			// the image takes only SIMxxxx-xxxx serials (images made before the pack said so wrote others, and the switch ignored the whole file)
 			if p.Persona != nil && im.Persona != nil && !im.Persona.SerialSIM && p.Persona.SerialSIM {
 				im.Persona.SerialSIM, changed = true, true
+			}
+			if p.Persona != nil && im.Persona != nil && len(im.Persona.Extra) == 0 && len(p.Persona.Extra) > 0 {
+				im.Persona.Extra, changed = p.Persona.Extra, true
 			}
 		}
 	}

@@ -5825,6 +5825,13 @@ components:
                 serialSim:
                     description: 'the image takes only SIMxxxx-xxxx: any serial becomes that, from its last 8 letters and digits'
                     type: boolean
+                extra:
+                    description: more files written with it (an image that keeps its own copy of the identity elsewhere)
+                    type:
+                        - array
+                        - "null"
+                    items:
+                        $ref: '#/components/schemas/EmuPersonaFile'
             required:
                 - name
                 - file
@@ -5835,6 +5842,29 @@ components:
                 - modules
                 - osName
                 - check
+        EmuPersonaFile:
+            type: object
+            properties:
+                file:
+                    description: its path in the VM (/boot/flash/net.conf)
+                    type: string
+                mount:
+                    description: 'where its filesystem is mounted in the VM (/boot): the file goes at File''s place under it'
+                    type: string
+                template:
+                    description: Go text/template over PersonaData
+                    type: string
+                fsHas:
+                    description: names at the top of that filesystem, which pick it
+                    type:
+                        - array
+                        - "null"
+                    items:
+                        type: string
+            required:
+                - file
+                - mount
+                - template
         EmuPersonaModel:
             type: object
             properties:
