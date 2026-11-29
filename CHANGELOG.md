@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- NetBench: the hosts box (the ★ host chip) is as wide as its table, so CPU, RAM, disk and network show without scrolling; it scrolls only when the window is narrower.
+
 ### API Client: response tools, AI tests, resizable panes
 
 - **✦ Generate Tests**: on the response bar and under *Tests* when a request has none - the AI reads the request and its last answer and writes `pm.test` checks (status, time, body shape, key values, the error body) into the request's Tests script; **Send to run them**.
