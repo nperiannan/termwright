@@ -904,13 +904,13 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .npop .kv { width: 100%; border-collapse: collapse; } .npop .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .npop .kv td:first-child { color: var(--muted); width: 120px; }
     .npop .bad { color: var(--danger, #f87171); }
     .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
-    /* The request's progress, in the gap between the request and the answer: a denim sweep while it waits, swept back right to left when it is cancelled. */
-    .pbar { position: absolute; left: 6px; right: 6px; height: 3px; margin-top: -3.5px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--pb-b) 16%, transparent); --pb-a: #3d6fb6; --pb-b: #6fa3f5; }
-    .pbar i { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--pb-a) 35%, var(--pb-b)); box-shadow: 0 0 6px color-mix(in srgb, var(--pb-b) 55%, transparent); animation: pbar .8s cubic-bezier(.45, 0, .25, 1) infinite; }
-    .pbar.back i { left: 100%; background: linear-gradient(270deg, transparent, var(--pb-a) 35%, var(--pb-b)); animation: pbarBack .45s cubic-bezier(.5, 0, .75, 0) forwards; }
-    :host-context(.light) .pbar { --pb-a: #2c5aa0; --pb-b: #4a86e8; }
-    @keyframes pbar { 0% { left: -40%; } 100% { left: 100%; } }
-    @keyframes pbarBack { 0% { left: 100%; } 100% { left: -40%; } }
+    /* The request's progress, in the gap between the request and the answer: a blue-violet streak with an arrow head while it waits, swept back right to left when it is cancelled. */
+    .pbar { position: absolute; left: 6px; right: 6px; height: 4px; margin-top: -4px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; clip-path: inset(-8px 0); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pb-c) 70%, transparent)); --pb-a: #3d6fb6; --pb-b: #7c6cf2; --pb-c: #c4b5ff; --pb-d: #fff; }
+    .pbar i { position: absolute; top: 0; bottom: 0; left: -35%; width: 35%; background: linear-gradient(90deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(0 42%, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 58%); animation: pbar .8s cubic-bezier(.45, 0, .25, 1) infinite; }
+    .pbar.back i { left: 100%; background: linear-gradient(270deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(100% 42%, 8px 0, 0 50%, 8px 100%, 100% 58%); animation: pbarBack .45s cubic-bezier(.5, 0, .75, 0) forwards; }
+    :host-context(.light) .pbar { --pb-a: #2c5aa0; --pb-b: #6a4fe0; --pb-c: #8f78ff; --pb-d: #4b2fc4; }
+    @keyframes pbar { 0% { left: -35%; } 100% { left: 100%; } }
+    @keyframes pbarBack { 0% { left: 100%; } 100% { left: -35%; } }
     .sending { text-align: center; } .sending .rb { margin-top: 8px; }
     .bar .split-btn .pri.stop { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); border-right: 0; min-width: 70px; }
     textarea.out.curl { width: 100%; min-height: 220px; resize: vertical; background: transparent; color: inherit; border: 0; outline: 0; margin: 0; padding: 10px 14px; font: 12px/1.5 var(--mono); white-space: pre; box-sizing: border-box; }
