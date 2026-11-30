@@ -67,11 +67,11 @@ select:where([multiple], [size]:not([size="1"])) { -webkit-appearance: auto; app
 .sel-catcher { position: fixed; inset: 0; z-index: 1000; }
 .sel-menu { position: fixed; z-index: 1001; max-height: calc(100vh - 16px); max-width: min(560px, calc(100vw - 16px)); overflow: auto; padding: 5px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow);
-  .opt { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 14px 0 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: calc(12.5px * var(--ui-scale, 1)); }
+  .opt { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px 0 var(--tx, 8px); border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: calc(12.5px * var(--ui-scale, 1)); }
   .opt.on { background: var(--hover); } .opt.dis { opacity: .45; cursor: default; }
-  .ck { width: 14px; flex: none; display: inline-flex; color: var(--accent); }
+  .ck { width: 12px; flex: none; display: inline-flex; color: var(--accent); margin-left: auto; }
   .lb { overflow: hidden; text-overflow: ellipsis; }
-  .grp { padding: 8px 8px 3px; font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); } }
+  .grp { padding: 8px 8px 3px var(--tx, 8px); font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); } }
 input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--accent); margin: 0; }
 input.short { width: 100px; }
 .mono { font-family: var(--mono); }

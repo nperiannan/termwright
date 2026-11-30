@@ -222,7 +222,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
           <span class="dsep">·</span>
         <button type="button" class="ib hl" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in use: see and change their values, and where they come from" aria-label="Variables"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </span>
-        <button type="button" class="qi" (click)="save()" [title]="(draft().dirty ? 'Not saved - ' : '') + (draft().coll ? 'Save to the collection' : 'Save to a collection')" aria-label="Save"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></svg>@if (draft().dirty) { <i class="nsd"></i> }</button>
+        <button type="button" (click)="save()" [title]="(draft().dirty ? 'Not saved - ' : '') + (draft().coll ? 'Save to the collection' : 'Save to a collection')" aria-label="Save" class="qi sv" [class.clean]="!draft().dirty"><!-- Icons8 Flat Color "download" (MIT) --><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><g fill="#1565C0"><path d="M24 37.1L13 24h22zM20 4h8v4h-8zm0 6h8v4h-8z"/><path d="M20 16h8v11h-8zM6 40h36v4H6z"/></g></svg>@if (draft().dirty) { <i class="nsd"></i> }</button>
         <button type="button" class="qi" (click)="moreMenu($event)" title="Save As, Duplicate, Send and Download" aria-label="More"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
       <div class="bar">
@@ -846,7 +846,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .sess.txt ::ng-deep .pick:hover { background: var(--hover) !important; } .sess.txt.none ::ng-deep .pick { color: var(--muted); }
     .qi { flex: none; position: relative; width: 30px; height: 28px !important; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0 !important; background: transparent !important; color: var(--muted); border-radius: 6px; }
     .qi:hover { background: var(--hover) !important; color: var(--text); }
-    .qi .nsd { position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .qi .nsd { position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #e0a23c; box-shadow: 0 0 0 2px var(--bg); }
+    .qi.sv.clean svg { filter: grayscale(1); opacity: .55; } .qi.sv.clean:hover svg { opacity: .85; }
     .setb { height: 24px; padding: 0 9px; font-size: 12px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .chip { border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; font-size: 12px; color: var(--muted); }

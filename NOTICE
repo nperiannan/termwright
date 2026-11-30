@@ -24,6 +24,8 @@ Third-party components (licenses in their respective packages):
     url, querystring-es3, path-browserify, assert, punycode, string_decoder, stream-browserify (MIT, ISC, BSD,
     BlueOak and public-domain licenses as listed there)
 
+The Save icon of the API Client is "download" from Icons8 Flat Color Icons (MIT)   https://github.com/icons8/flat-color-icons
+
 Terminal color schemes are based on the following openly licensed palettes:
   Solarized (MIT, Ethan Schoonover), Dracula (MIT), Nord (MIT, Arctic Ice Studio),
   Gruvbox (MIT, Pavel Pertsev), Tomorrow Night (MIT, Chris Kempson),

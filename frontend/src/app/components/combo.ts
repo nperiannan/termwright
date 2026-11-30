@@ -18,12 +18,12 @@ export interface ComboOption { value: string; label?: string; hint?: string; gro
       [placeholder]="placeholder()" spellcheck="false" autocomplete="off" role="combobox" [attr.aria-expanded]="open()" aria-autocomplete="list" [attr.aria-label]="label() || placeholder()" />
     <button type="button" class="chev" tabindex="-1" [attr.aria-label]="showList" (mousedown)="$event.preventDefault()" (click)="toggle()"><app-icon name="chevron-down" [size]="13" /></button>
     @if (open()) {
-      <div #list class="list" role="listbox" [style.left.px]="pos().x" [style.top.px]="pos().y" [style.min-width.px]="pos().w" (mousedown)="$event.preventDefault()">
+      <div #list class="list" role="listbox" [style.left.px]="pos().x" [style.top.px]="pos().y" [style.min-width.px]="pos().w" [style.--tx.px]="pos().tx" (mousedown)="$event.preventDefault()">
         @for (o of shown(); track o.value; let i = $index) {
           @if (o.group && o.group !== shown()[i - 1]?.group) { <div class="grp">{{ o.group }}</div> }
           <div class="opt" role="option" [class.on]="i === hi()" [attr.aria-selected]="o.value === value()" (mouseenter)="hi.set(i)" (click)="pick(o.value)">
-            <span class="ck">@if (o.value === value()) { <app-icon name="check" [size]="12" /> }</span>
             <span class="lb" [class]="'lb ' + (o.cls ?? '')">{{ o.label || o.value }}</span>@if (o.hint) { <small>{{ o.hint }}</small> }
+            <span class="ck">@if (o.value === value()) { <app-icon name="check" [size]="12" /> }</span>
           </div>
         } @empty { <div class="none">{{ loading() ? loadingText() : emptyText() }}</div> }
         @if (loading() && shown().length) { <div class="none">{{ loadingText() }}</div> }
@@ -36,12 +36,12 @@ export interface ComboOption { value: string; label?: string; hint?: string; gro
     .chev { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; }
     .chev:hover { color: var(--text); background: var(--hover); }
     .list { position: fixed; z-index: 1000; width: max-content; max-width: min(560px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); padding: 5px; }
-    .opt { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px 0 8px; border-radius: 6px; cursor: pointer; font-size: calc(12.5px * var(--ui-scale, 1)); }
+    .opt { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px 0 var(--tx, 8px); border-radius: 6px; cursor: pointer; font-size: calc(12.5px * var(--ui-scale, 1)); }
     .opt.on { background: var(--hover); }
-    .ck { width: 14px; flex: none; display: inline-flex; color: var(--accent); }
+    .ck { width: 12px; flex: none; display: inline-flex; color: var(--accent); margin-left: auto; }
     .lb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    small { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: calc(11px * var(--ui-scale, 1)); white-space: nowrap; }
-    .grp { padding: 8px 8px 3px; font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+    small { margin-left: auto; padding-left: 12px; color: var(--muted); font-family: var(--mono); font-size: calc(11px * var(--ui-scale, 1)); white-space: nowrap; }
+    .grp { padding: 8px 8px 3px var(--tx, 8px); font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
     .none { padding: 7px 10px; color: var(--muted); font-size: calc(12px * var(--ui-scale, 1)); }
   `],
 })
@@ -64,7 +64,7 @@ export class Combo {
   readonly open = signal(false);
   readonly hi = signal(-1);
   readonly filter = signal('');
-  readonly pos = signal({ x: 0, y: 0, w: 200 });
+  readonly pos = signal({ x: 0, y: 0, w: 200, tx: 8 });
   /** Typed text filters the list; a value picked from it shows the whole list again. */
   readonly shown = computed(() => {
     const f = this.filter().trim().toLowerCase();
@@ -84,13 +84,15 @@ export class Combo {
     if (!this.open()) return;
     const r = this.host.nativeElement.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight || !r.width) { this.open.set(false); return; }
-    // a little wider than the box and centred under it; every choice shown (no scroll bar unless the window is too
+    // as wide as the box and under it; every choice shown (no scroll bar unless the window is too
     // small), below the box or, without room there, above it
-    const l = this.list()?.nativeElement, w = r.width + 24, lw = Math.max(w, l?.offsetWidth ?? w), lh = l?.offsetHeight ?? 0, pad = 8;
-    const x = Math.round(Math.max(pad, Math.min(r.left + r.width / 2 - lw / 2, innerWidth - lw - pad)));
+    const l = this.list()?.nativeElement, w = r.width, lw = Math.max(w, l?.offsetWidth ?? w), lh = l?.offsetHeight ?? 0, pad = 8;
+    const x = Math.round(Math.max(pad, Math.min(r.left, innerWidth - lw - pad)));
+    // the choices start where the text in the box starts (the list's own border and padding: 1 + 5 px)
+    const bs = getComputedStyle(this.box().nativeElement), tx = Math.max(4, Math.round(parseFloat(bs.paddingLeft) + parseFloat(bs.borderLeftWidth) - 6));
     const y = r.bottom + 4 + lh <= innerHeight - pad ? r.bottom + 4 : r.top - 4 - lh >= pad ? r.top - 4 - lh : Math.max(pad, innerHeight - lh - pad);
-    const p = { x, y: Math.round(y), w }, o = this.pos();
-    if (p.x !== o.x || p.y !== o.y || p.w !== o.w) this.pos.set(p);
+    const p = { x, y: Math.round(y), w, tx }, o = this.pos();
+    if (p.x !== o.x || p.y !== o.y || p.w !== o.w || p.tx !== o.tx) this.pos.set(p);
     requestAnimationFrame(this.follow);
   };
   typed(v: string) { this.filter.set(v); this.valueChange.emit(v); if (!this.open()) this.show(); this.hi.set(-1); }

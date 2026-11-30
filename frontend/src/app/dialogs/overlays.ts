@@ -106,7 +106,7 @@ interface SelRow { label: string; idx: number; disabled: boolean; on: boolean; }
       <div class="sel-menu" role="listbox" [style.left.px]="sm.x" [style.top.px]="sm.y" [style.min-width.px]="sm.w" (mousedown)="$event.preventDefault()">
         @for (r of sm.rows; track $index) {
           @if (r.idx < 0) { <div class="grp">{{ r.label }}</div> }
-          @else { <div class="opt" role="option" [class.on]="r.idx === sm.hi" [class.dis]="r.disabled" [attr.aria-selected]="r.on" (mouseenter)="!r.disabled && hiSel(r.idx)" (click)="pickSel(r.idx)"><span class="ck">@if (r.on) { <app-icon name="check" [size]="12" /> }</span><span class="lb">{{ r.label }}</span></div> }
+          @else { <div class="opt" role="option" [class.on]="r.idx === sm.hi" [class.dis]="r.disabled" [attr.aria-selected]="r.on" (mouseenter)="!r.disabled && hiSel(r.idx)" (click)="pickSel(r.idx)"><span class="lb">{{ r.label }}</span><span class="ck">@if (r.on) { <app-icon name="check" [size]="12" /> }</span></div> }
         }
       </div>
     }
@@ -194,13 +194,16 @@ export class Overlays {
     this.closeSel();
     const r = el.getBoundingClientRect();
     this.selEl = el; el.classList.add('sel-open');
-    this.selMenu.set({ x: r.left, y: r.bottom + 4, w: r.width + 24, rows, hi: el.selectedIndex });
+    this.selMenu.set({ x: r.left, y: r.bottom + 4, w: r.width, rows, hi: el.selectedIndex });
     this.cdr.detectChanges();
     const m = document.querySelector<HTMLElement>('app-overlays .sel-menu');
     if (!m) return;
-    // a little wider than the box and centred under it; below it, or above it when there is no room below
+    // as wide as the box and under it (above it when there is no room below); the choices start where the text in
+    // the box starts (the list's own border and padding: 1 + 5 px)
+    const cs = getComputedStyle(el);
+    m.style.setProperty('--tx', Math.max(4, Math.round(parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth) - 6)) + 'px');
     const h = m.offsetHeight, w = m.offsetWidth, pad = 8;
-    m.style.left = Math.round(Math.max(pad, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - pad))) + 'px';
+    m.style.left = Math.round(Math.max(pad, Math.min(r.left, innerWidth - w - pad))) + 'px';
     if (r.bottom + 4 + h > innerHeight - pad) m.style.top = (r.top - h - 4 >= pad ? r.top - h - 4 : Math.max(pad, innerHeight - h - pad)) + 'px';
     m.querySelector('.opt.on')?.scrollIntoView({ block: 'nearest' });
   }
