@@ -24,6 +24,21 @@ Teams are **optional**. Without one, Termwright works exactly as before and send
 
 Passwords, usernames, keys, session files and terminal output are **never** sent: everyone logs in to the team's devices with their own login, kept on their own computer. The only logins on the team server are the **Device logins** an owner or co-owner sets on Discover, which the server itself uses to read model, serial number and MAC; members never get them.
 
+## Cloud status (ExtremeCloud IQ)
+
+The team server can tell everyone which ExtremeCloud IQ environment each switch is onboarded in, and whether it is connected now. It logs in with the **Device logins** (Discover) and runs:
+
+| Switch | Command | What it reads |
+|---|---|---|
+| EXOS / Switch Engine | `show iqagent` | *XIQ Address*; *Status* `CONNECTED TO XIQ` is connected, anything else is not |
+| VOSS / Fabric Engine | `show application iqagent` | *Server Address*; *Agent Oper State* `connected` is connected |
+
+A switch with no server set is *not onboarded*. Nothing changes on the switch.
+
+- **Cloud environments** (Discover, owner and co-owners): a name, the text its server address contains and a colour - e.g. *DL2R1* for `dl2r1` (so `dl2r1.qa.xcloudiq.com` shows as DL2R1). The first that matches wins; with no match the address itself is shown.
+- **When it is read**: when a member opens or reserves a device (that member gets a notice such as *5520-48T-1 is in DL2R1 and connected*), every 60 minutes (*Every … minutes*, 0 for never), optionally when devices are added, and with **Read Cloud Status Now** (Inventory) or **Read Cloud Status** for the selected devices.
+- **Where it shows**: in every member's Session Manager (a cloud after the name and a *Cloud* section in the hover card) and on the admin page's Inventory (*Cloud* column, which you can sort, and filters per environment, *Not connected*, *Not onboarded* and *Not read*).
+
 ## The team inventory
 
 Every member's Session Manager shows a folder named after the team (e.g. *NET-LAB-B01*) with the team's devices. It follows the server: a device added, renamed, moved or deleted there shows up within seconds. The team decides a device's name, folder, address, port, protocol, device type and MAC address; your username, password, account, device type login and keys on it stay yours. A copy you make of a team device (Duplicate, Copy and Paste) is your own session. Leaving the team removes its folder; your own sessions are never touched.

@@ -80,6 +80,8 @@ type Status struct {
 	Reserved []*Reservation `json:"reserved"`
 	Notes    []Note         `json:"notes"`
 	Last     []LastUse      `json:"last,omitempty"` // per inventory device: the last time someone had it open
+	// Cloud: the ExtremeCloud IQ status of the inventory devices the server has read (cloud.go)
+	Cloud []CloudStatus `json:"cloud,omitempty"`
 	// LastRev changes when Last does; a client that has Last of this LastRev
 	// asks with last=LastRev and gets it left out (it is long in a big lab)
 	LastRev int64 `json:"lastRev"`
@@ -187,6 +189,24 @@ func (s *Server) setPresence(w http.ResponseWriter, r *http.Request, me *memberR
 	}
 	old := s.presence[me.ID]
 	same := old != nil && refsKey(old.devices) == refsKey(list)
+	if !same {
+		// the devices this member just opened: their cloud status is read, with a notice
+		var fresh []DeviceRef
+		for _, d := range list {
+			had := false
+			if old != nil {
+				for _, o := range old.devices {
+					if devKey(o.dev()) == devKey(d.dev()) {
+						had = true
+					}
+				}
+			}
+			if !had {
+				fresh = append(fresh, d)
+			}
+		}
+		s.cloudOnTake(me, fresh)
+	}
 	s.trackUse(me, list)
 	if len(list) == 0 {
 		delete(s.presence, me.ID)
@@ -228,6 +248,7 @@ func (s *Server) statusFor(me *memberRec) Status {
 		}
 	}
 	sort.Slice(st.InUse, func(i, j int) bool { return st.InUse[i].Since < st.InUse[j].Since })
+	st.Cloud = s.cloudFor()
 	last := s.lastUses()
 	st.LastRev = s.lastRev
 	st.Last = []LastUse{}
@@ -352,6 +373,7 @@ func (s *Server) reserve(w http.ResponseWriter, r *http.Request, me *memberRec) 
 	if cur == nil {
 		cur = &Reservation{ID: randToken(9), By: me.ID, Name: me.Name, At: now.UTC().Format(time.RFC3339)}
 		s.st.Reservations = append(s.st.Reservations, cur)
+		s.cloudOnTake(me, []DeviceRef{b.Device})
 	}
 	cur.Device, cur.Until, cur.Note = b.Device, until.UTC().Format(time.RFC3339), clean(b.Note, 200)
 	s.log(me.Name, "reserved %s until %s", nameOf(b.Device), timeMark(until))

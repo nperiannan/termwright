@@ -38,6 +38,11 @@ func TestAdminUIServe(t *testing.T) {
 		d.ID = fmt.Sprintf("d%d", i)
 		s.st.Inventory = append(s.st.Inventory, &d)
 	}
+	// the cloud status of three switches, two environments
+	s.st.CloudEnvs = []CloudEnv{{Name: "DL2R1", Match: "dl2r1", Color: "green"}, {Name: "DL3R2", Match: "dl3r2", Color: "blue"}}
+	s.st.Inventory[0].Cloud = &DeviceCloud{State: "connected", Server: "dl2r1.qa.xcloudiq.com", Env: "DL2R1", Color: "green", At: at}
+	s.st.Inventory[1].Cloud = &DeviceCloud{State: "disconnected", Server: "dl3r2.qa.xcloudiq.com", Env: "DL3R2", Color: "blue", At: at}
+	s.st.Inventory[2].Cloud = &DeviceCloud{State: "off", At: at}
 	s.mu.Unlock()
 	fmt.Printf("URL %s/admin COOKIE %s\n", ts.URL, cookieName)
 	var n int

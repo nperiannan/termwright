@@ -165,6 +165,7 @@ export function sessionAddr(n: SessionNode): string {
 </span>
           <span class="addr">@if (addrParts(n); as ap) {<span class="a">{{ ap.a }}</span>@if (ap.t) {<span class="t">· {{ ap.t }}</span>}}</span>
         </span>
+        @if (cloud(n); as c) { <span class="ccl" [class]="'ccl cl-' + c.cls" [title]="c.title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.7 9.1 4.5 4.5 0 0 1 17.5 18z" /></svg></span> }
         @if (teamBadge(n); as b) { <span class="tbadge" [class]="'tbadge ' + b.cls" (mouseenter)="teamIn($event, n)" (mouseleave)="teamOut()">{{ b.tiny }}</span> }
         @if (n.protocol === 'WOL') { <span [class]="wolDot(n)" [title]="wolTitle(n)"></span> }
         @else if (reach() && inReach(n.path)) { <span class="dot" [class]="dotClass(n)"></span> }
@@ -178,6 +179,7 @@ export function sessionAddr(n: SessionNode): string {
         <span class="name">{{ n.name }}</span>
         @if (isFav(n.path)) { <span class="star" title="Favourite">★</span> }
         @if (env(n); as e) { <span class="env envtag" [style.background]="e.color" [style.color]="e.fg" [title]="e.label">{{ e.short }}</span> }
+        @if (cloud(n); as c) { <span class="ccl" [class]="'ccl cl-' + c.cls" [title]="c.title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.7 9.1 4.5 4.5 0 0 1 17.5 18z" /></svg></span> }
         @if (teamBadge(n); as b) { <span class="tbadge" [class]="'tbadge ' + b.cls" (mouseenter)="teamIn($event, n)" (mouseleave)="teamOut()">{{ b.tiny }}</span> }
       }
     </ng-template>
@@ -223,6 +225,11 @@ export function sessionAddr(n: SessionNode): string {
           @let td = teamStatus.details(ts);
           <div class="tsec"><div class="tsh"><span class="tsdot" [class]="'tsdot ' + (ts.reserved ? 'res' : ts.open.length ? 'use' : 'free')"></span>{{ td.head }} <span class="muted">· {{ ts.team }}</span></div>
             <div class="kv">@for (r of td.rows; track r[0] + r[1]) { <span>{{ r[0] }}</span><b class="lt">{{ r[1] }}</b> }</div></div>
+        }
+        @if (cloud(h.n); as c) {
+          <div class="tsec"><div class="tsh"><span class="ccl" [class]="'ccl cl-' + c.cls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.7 9.1 4.5 4.5 0 0 1 17.5 18z" /></svg></span>Cloud
+            @if (c.name) { <span class="cenv" [class]="'cenv cl-' + c.cls">{{ c.name }}</span> }<span class="ctx">{{ c.text }}</span></div>
+            <div class="kv">@if (c.server) { <span>Server</span><b class="mono">{{ c.server }}</b> }<span>Read</span><b class="lt">{{ c.read }}</b>@if (c.err) { <span>Last try</span><b class="lt">{{ c.err }}</b> }</div></div>
         }
       </div>
     }
@@ -943,6 +950,8 @@ export class SessionTree implements AfterViewInit, OnDestroy {
   teamOut() { clearTimeout(this.teamTimer); this.teamCard.set(null); }
 
   teamBadge(n: SessionNode) { return this.teamStatus.label(this.teamStatus.stateOf(n)); }
+  /** The device's ExtremeCloud IQ status, read by the team server. */
+  cloud(n: SessionNode) { return n.isFolder ? null : this.teamStatus.cloudOf(n); }
 
   /** Reserve… / Release for network devices of a team's inventory. */
   reserveItems(n: SessionNode): MenuItem[] {

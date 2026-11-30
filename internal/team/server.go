@@ -60,6 +60,12 @@ type state struct {
 	Logins       map[string]Login  `json:"logins,omitempty"`
 	NoFactsOnAdd bool              `json:"noFactsOnAdd,omitempty"`
 	HostKeys     map[string]string `json:"hostKeys,omitempty"`
+	// The cloud status (cloud.go): environments by server address; NoCloudOnTake: not read when a member
+	// opens or reserves a device; CloudEvery: minutes between readings of all (0 = 60, -1 = never); CloudOnAdd.
+	CloudEnvs     []CloudEnv `json:"cloudEnvs,omitempty"`
+	NoCloudOnTake bool       `json:"noCloudOnTake,omitempty"`
+	CloudEvery    int        `json:"cloudEvery,omitempty"`
+	CloudOnAdd    bool       `json:"cloudOnAdd,omitempty"`
 }
 
 // Server is a team server. Its data (team.json, the certificate and key) is in Dir.
@@ -82,12 +88,14 @@ type Server struct {
 	fails      map[string]time.Time   // remote address → last failed join
 	now        func() time.Time
 
-	changed  chan struct{}           // closed and replaced when the inventory changes (long polls wait on it)
-	links    map[string]linkCode     // admin sign-in codes
-	sessions map[string]adminSession // admin page cookies
-	scan     *scanState
-	facts    FactsRun
-	factsSem chan struct{}
+	changed   chan struct{}           // closed and replaced when the inventory changes (long polls wait on it)
+	links     map[string]linkCode     // admin sign-in codes
+	sessions  map[string]adminSession // admin page cookies
+	scan      *scanState
+	facts     FactsRun
+	factsSem  chan struct{}
+	cloud     FactsRun        // the cloud status reading now
+	cloudBusy map[string]bool // devices whose cloud status is being read
 	// runCLI reads a device (clirun.Run; tests change it)
 	runCLI func(ctx context.Context, t clirun.Target, paging string, cmds []string) ([]string, string, error)
 
@@ -142,6 +150,7 @@ func Open(dir, name, version string, logger *log.Logger) (*Server, string, error
 		return nil, "", err
 	}
 	go s.flushLoop()
+	go s.cloudLoop()
 	return s, code, nil
 }
 
