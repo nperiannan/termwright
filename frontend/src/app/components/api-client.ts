@@ -815,14 +815,16 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .bar { display: flex; gap: 8px; align-items: center; }
     .bar .url { flex: 1; min-width: 200px; font-family: var(--mono); }
     .bar > select, .bar > input, .bar > button, .bar > app-session-select { height: 30px; box-sizing: border-box; }
-    .sess { width: 220px; flex: none; } .env { max-width: 170px; }
+    .sess { flex: none; max-width: 300px; } .env { max-width: 170px; }
+    .sess ::ng-deep .pick { width: auto; max-width: 300px; height: 28px; padding: 0 10px; gap: 6px; } .sess ::ng-deep .pick .cv { margin-left: 4px; }
+    .sess ::ng-deep .pop { left: auto; right: 0; }
     button.pri { font-weight: 600; min-width: 72px; }
     /* method and URL in one box */
     .bar .meth ::ng-deep input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .bar .url { margin-left: -9px; } .bar .url ::ng-deep .vi, .bar .url ::ng-deep input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-    /* a row's trash shows on hover (always on touch) */
-    a.x.del { display: inline-flex; color: var(--muted); opacity: 0; } tr:hover a.x.del, tr:focus-within a.x.del { opacity: 1; } a.x.del:hover { color: var(--danger); }
-    @media (hover: none) { a.x.del { opacity: 1; } }
+    /* every row shows its trash, quietly; it turns red under the pointer */
+    a.x.del { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); cursor: pointer; }
+    a.x.del:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
     .bar button.pri, .btns button.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
     .bar button.pri:hover:not(:disabled), .btns button.pri:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
     .sess.none ::ng-deep .pick { border: 1px dashed var(--border); color: var(--muted); }
@@ -931,12 +933,12 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .envb { align-self: center; height: 28px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap; overflow: hidden; }
     .envb.on { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); } .cv { color: var(--muted); font-size: 10px; }
     .ib { align-self: center; height: 28px; padding: 0 9px; font: 600 12px var(--mono); margin-left: 6px; } .ib.on { color: var(--text); border-color: var(--line); background: var(--hover); } .ib { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
-    .crumb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 6px; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; }
+    .crumb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px; padding: 4px 0 6px; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; }
     .rn0 { border-color: transparent; background: transparent; font-weight: 600; min-width: 120px; flex: 0 1 360px; } .rn0:hover, .rn0:focus { border-color: var(--border); background: var(--input-bg); }
     .split-btn { display: inline-flex; } .split-btn > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .split-btn > .dd { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, #000 25%, transparent); padding: 0 7px; min-width: 0; }
-    .bar .url { flex: 1; min-width: 120px; height: 30px; } .bar .send { height: 30px; } .bar .send button { height: 30px; }
-    .meth { width: 124px; flex: none; height: 30px; } .meth ::ng-deep input { font: 700 12px var(--mono); height: 30px; }
+    .bar .url { flex: 1; min-width: 120px; height: 34px; } .bar .send { height: 34px; } .bar .send button { height: 34px; } .bar .send button:first-child { min-width: 96px; font-size: 13px; }
+    .meth { width: 112px; flex: none; height: 34px; } .meth ::ng-deep input { font: 700 12px var(--mono); height: 34px; }
     .meth.m-GET ::ng-deep input, .meth.m-HEAD ::ng-deep input { color: var(--ok); } .meth.m-POST ::ng-deep input { color: #e5a33b; } .meth.m-PUT ::ng-deep input { color: #4f9cf7; }
     .meth.m-WS ::ng-deep input { color: #a78bfa; } .meth.m-GRPC ::ng-deep input { color: #2dd4bf; } .m.WS { color: #a78bfa !important; } .m.GRPC { color: #2dd4bf !important; }
     .bar .go { height: 30px; min-width: 108px; } .bar .go.stop { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); }

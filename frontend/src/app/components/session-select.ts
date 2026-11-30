@@ -25,7 +25,7 @@ interface Group { path: string; rows: Row[]; }
     </button>
     @if (open()) {
       <div class="pop" role="dialog" [attr.aria-label]="title()" (keydown.escape)="open.set(false)">
-        <div class="hd"><b>{{ title() }}</b>@if (hint()) { <div class="muted small">{{ hint() }}</div> }</div>
+        <div class="hd"><div class="hdt"><b>{{ title() }}</b><button type="button" class="x" (click)="open.set(false)" title="Close (Esc)" aria-label="Close">✕</button></div>@if (hint()) { <div class="muted small">{{ hint() }}</div> }</div>
         <div class="as"><span class="mg">⌕</span><input #q [(ngModel)]="query" (keydown.enter)="enter()" (keydown.arrowDown)="move(1); $event.preventDefault()" (keydown.arrowUp)="move(-1); $event.preventDefault()"
           [placeholder]="tr('Name, IP address or folder')" [attr.aria-label]="tr('Name, IP address or folder')" /><span class="k">{{ tr('{0} of {1}', shownN(), all().length) }}</span></div>
         <div class="tree">
@@ -57,6 +57,8 @@ interface Group { path: string; rows: Row[]; }
     .pop { position: absolute; left: 0; top: calc(100% + 4px); width: 520px; max-width: 86vw; height: min(500px, 70vh); background: var(--surface); border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--line)); border-radius: 12px;
       box-shadow: 0 18px 50px rgba(0,0,0,.45); display: grid; grid-template-rows: auto auto minmax(0, 1fr); z-index: 30; }
     .hd { padding: 12px 14px 4px; b { font-size: 14px; } }
+    .hdt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .x { height: 24px; width: 24px; padding: 0; border: 0; background: transparent; color: var(--muted); border-radius: 6px; } .x:hover { background: var(--hover); color: var(--text); }
     .muted { color: var(--muted); } .small { font-size: 11.5px; } .pad { padding: 8px; }
     .as { margin: 6px 14px 8px; height: 34px; border: 1px solid var(--accent); border-radius: 8px; display: flex; align-items: center; padding: 0 10px; gap: 8px;
       .mg { color: var(--muted); } input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; height: 30px; padding: 0; font-size: 12.5px; }
@@ -152,4 +154,7 @@ export class SessionSelect {
   }
   @HostListener('document:mousedown', ['$event'])
   outside(e: MouseEvent) { if (this.open() && !this.host.nativeElement.contains(e.target as Node)) this.open.set(false); }
+  /** Escape closes it wherever the focus is. */
+  @HostListener('document:keydown.escape')
+  esc() { if (this.open()) this.open.set(false); }
 }
