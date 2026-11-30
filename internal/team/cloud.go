@@ -24,26 +24,47 @@ type DeviceCloud struct {
 	// State: connected; disconnected (set to a server, not connected now); off (no server set); "" not read (Err says why).
 	State  string `json:"state"`
 	Server string `json:"server,omitempty"`
-	Env    string `json:"env,omitempty"`   // the environment its server is in ("" none matches)
-	Color  string `json:"color,omitempty"` // the environment's colour
 	At     string `json:"at"`              // when it was read (or tried)
 	Since  string `json:"since,omitempty"` // when State became what it is
-	Err    string `json:"err,omitempty"`   // why the last reading failed
+	// LastConnected: the last reading that found it connected ("" never seen connected).
+	LastConnected string `json:"lastConnected,omitempty"`
+	Err           string `json:"err,omitempty"` // why the last reading failed
 }
 
-// CloudEnv names the cloud servers whose address contains Match (case does not matter).
-type CloudEnv struct {
-	Name  string `json:"name"`
-	Match string `json:"match"`
-	Color string `json:"color,omitempty"` // green, blue, red, amber, violet, grey
+// CloudCheck is how the server reads the cloud status of devices of some device types: a command, the
+// pattern whose first ( ) group is the cloud server, and the pattern found when it is connected.
+type CloudCheck struct {
+	ID        string `json:"id"`
+	Types     string `json:"types"`            // device types it is for, by comma: "EXOS, Switch Engine" (a device type containing one)
+	Command   string `json:"command"`          // e.g. show iqagent
+	Paging    string `json:"paging,omitempty"` // the command that turns paging off first ("" none)
+	Server    string `json:"server"`           // pattern: its first ( ) group is the cloud server
+	Connected string `json:"connected"`        // pattern found when it is connected
 }
 
-// CloudSettings: the environments and when the server reads the cloud status.
+// TypeLogin is a login of the server for devices of some device types (besides EXOS, VOSS and Cisco IOS).
+type TypeLogin struct {
+	ID       string `json:"id"`
+	Types    string `json:"types"`
+	User     string `json:"user"`
+	Password string `json:"password,omitempty"`
+}
+
+// TypeLoginView is a TypeLogin as the admin page sees it (never the password).
+type TypeLoginView struct {
+	ID          string `json:"id"`
+	Types       string `json:"types"`
+	User        string `json:"user"`
+	HasPassword bool   `json:"hasPassword"`
+}
+
+// CloudSettings: the checks and when the server reads the cloud status.
 type CloudSettings struct {
-	Envs   []CloudEnv `json:"envs"`
-	OnTake bool       `json:"onTake"` // when a member opens or reserves a device
-	Every  int        `json:"every"`  // minutes between readings of every device (0 = never)
-	OnAdd  bool       `json:"onAdd"`  // when devices are added
+	Checks   []CloudCheck `json:"checks"`
+	Defaults bool         `json:"defaults"` // the checks are the ones the server starts with
+	OnTake   bool         `json:"onTake"`   // when a member opens or reserves a device
+	Every    int          `json:"every"`    // minutes between readings of every device (0 = never)
+	OnAdd    bool         `json:"onAdd"`    // when devices are added
 }
 
 // CloudStatus is one device's cloud status in the team status.
@@ -54,47 +75,92 @@ type CloudStatus struct {
 
 const defaultCloudEvery = 60
 
-var cloudColors = map[string]bool{"green": true, "blue": true, "red": true, "amber": true, "violet": true, "grey": true}
+// DefaultCloudChecks are the checks a team starts with: the ExtremeCloud IQ agent of EXOS / Switch Engine
+// and VOSS / Fabric Engine. Owners change, remove or add to them on the admin page.
+var DefaultCloudChecks = []CloudCheck{
+	{ID: "exos", Types: "EXOS, Switch Engine", Command: "show iqagent", Paging: "disable clipaging",
+		Server: `^\s*XIQ Address\s+(\S+)`, Connected: `^\s*Status\s+CONNECTED TO XIQ\s*$`},
+	{ID: "voss", Types: "VOSS, Fabric Engine, VSP", Command: "show application iqagent", Paging: "terminal more disable",
+		Server: `^\s*Server Address\s*:\s*(\S*)`, Connected: `^\s*Agent Oper State\s*:\s*connected\s*$`},
+}
+
+func (s *Server) cloudChecks() []CloudCheck {
+	if !s.st.CloudChecksSet {
+		return DefaultCloudChecks
+	}
+	return s.st.CloudChecks
+}
 
 func (s *Server) cloudSettings() CloudSettings {
-	c := CloudSettings{Envs: s.st.CloudEnvs, OnTake: !s.st.NoCloudOnTake, Every: s.st.CloudEvery, OnAdd: s.st.CloudOnAdd}
+	c := CloudSettings{Checks: append([]CloudCheck{}, s.cloudChecks()...), Defaults: !s.st.CloudChecksSet, OnTake: !s.st.NoCloudOnTake, Every: s.st.CloudEvery, OnAdd: s.st.CloudOnAdd}
 	switch {
 	case c.Every == 0:
 		c.Every = defaultCloudEvery
 	case c.Every < 0:
 		c.Every = 0
 	}
-	if c.Envs == nil {
-		c.Envs = []CloudEnv{}
-	}
 	return c
 }
 
-// cloudEnv: the environment whose Match the server address contains (the first in the table).
-func (s *Server) cloudEnv(server string) (string, string) {
-	a := strings.ToLower(server)
-	for _, e := range s.st.CloudEnvs {
-		if a != "" && e.Match != "" && strings.Contains(a, strings.ToLower(e.Match)) {
-			return e.Name, e.Color
+// typesMatch: the device type contains one of types (by comma; case does not matter).
+func typesMatch(types, deviceType string) bool {
+	dt := strings.ToLower(deviceType)
+	for _, t := range strings.Split(types, ",") {
+		if t = strings.ToLower(strings.TrimSpace(t)); t != "" && strings.Contains(dt, t) {
+			return true
 		}
 	}
-	return "", ""
+	return false
 }
 
-// cloudFamily: "exos" or "voss" when the server can read the device's cloud status ("" and why not).
-func (s *Server) cloudFamily(d *Device) (string, Login, string) {
-	fam := facts.Family(d.DeviceType)
-	if facts.CloudCommand(fam) == "" {
-		return "", Login{}, "not EXOS / Switch Engine or VOSS / Fabric Engine"
+// cloudCheckFor: the first check for the device's type (nil none).
+func (s *Server) cloudCheckFor(deviceType string) *CloudCheck {
+	for _, c := range s.cloudChecks() {
+		if typesMatch(c.Types, deviceType) {
+			c := c
+			return &c
+		}
+	}
+	return nil
+}
+
+// loginForType: the login for a device type: EXOS, VOSS or Cisco IOS, else the first type login for it.
+func (s *Server) loginForType(deviceType string) (Login, bool) {
+	if fam := facts.Family(deviceType); fam != "" {
+		if l, ok := s.loginFor(fam); ok {
+			return l, true
+		}
+	}
+	for _, l := range s.st.TypeLogins {
+		if l.User != "" && typesMatch(l.Types, deviceType) {
+			return Login{User: l.User, Password: l.Password}, true
+		}
+	}
+	return Login{}, false
+}
+
+func (s *Server) typeLoginViews() []TypeLoginView {
+	out := []TypeLoginView{}
+	for _, l := range s.st.TypeLogins {
+		out = append(out, TypeLoginView{ID: l.ID, Types: l.Types, User: l.User, HasPassword: l.Password != ""})
+	}
+	return out
+}
+
+// cloudTarget: how to read a device's cloud status, or why it cannot be (mu held).
+func (s *Server) cloudTarget(d *Device) (*CloudCheck, clirun.Target, string) {
+	c := s.cloudCheckFor(d.DeviceType)
+	if c == nil {
+		return nil, clirun.Target{}, "no cloud connector check for " + strings.TrimSpace(d.DeviceType+" devices")
 	}
 	if d.Protocol != "SSH2" && d.Protocol != "Telnet" {
-		return "", Login{}, "not SSH or Telnet"
+		return nil, clirun.Target{}, "not SSH or Telnet"
 	}
-	l, ok := s.loginFor(fam)
+	l, ok := s.loginForType(d.DeviceType)
 	if !ok {
-		return "", Login{}, "no login for " + d.DeviceType
+		return nil, clirun.Target{}, "no login for " + d.DeviceType
 	}
-	return fam, l, ""
+	return c, clirun.Target{Protocol: d.Protocol, Host: d.Host, Port: d.Port, User: l.User, Password: l.Password, HostKey: s.st.HostKeys[devKey(d)]}, ""
 }
 
 // startCloud reads the cloud status of devices in the background; notify gets a notice with the result
@@ -109,23 +175,22 @@ func (s *Server) startCloud(ids []string, notify string) (n, skipped int, why st
 	}
 	reasons := map[string]bool{}
 	type job struct {
-		id, fam, known string
-		t              clirun.Target
+		id, known string
+		check     CloudCheck
+		t         clirun.Target
 	}
 	var jobs []job
 	for _, d := range s.st.Inventory {
 		if !want[d.ID] || s.cloudBusy[d.ID] {
 			continue
 		}
-		fam, l, reason := s.cloudFamily(d)
+		c, t, reason := s.cloudTarget(d)
 		if reason != "" {
 			skipped++
 			reasons[reason] = true
 			continue
 		}
-		known := s.st.HostKeys[devKey(d)]
-		jobs = append(jobs, job{id: d.ID, fam: fam, known: known,
-			t: clirun.Target{Protocol: d.Protocol, Host: d.Host, Port: d.Port, User: l.User, Password: l.Password, HostKey: known}})
+		jobs = append(jobs, job{id: d.ID, known: t.HostKey, check: *c, t: t})
 	}
 	for r := range reasons {
 		why = strings.TrimPrefix(why+"; "+r, "; ")
@@ -150,7 +215,7 @@ func (s *Server) startCloud(ids []string, notify string) (n, skipped int, why st
 		go func() {
 			s.factsSem <- struct{}{}
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-			outs, key, err := run(ctx, j.t, facts.PagingOff(j.fam), []string{facts.CloudCommand(j.fam)})
+			outs, key, err := run(ctx, j.t, j.check.Paging, []string{j.check.Command})
 			cancel()
 			<-s.factsSem
 			s.mu.Lock()
@@ -166,7 +231,11 @@ func (s *Server) startCloud(ids []string, notify string) (n, skipped int, why st
 					}
 				}
 			}
-			s.applyCloud(j.id, facts.ParseCloud(j.fam, strings.Join(outs, "\n")), err, notify)
+			c, perr := facts.ParseCloudWith(strings.Join(outs, "\n"), j.check.Server, j.check.Connected)
+			if err == nil && perr != nil {
+				err = perr
+			}
+			s.applyCloud(j.id, c, err, j.check.Command, notify)
 			if s.cloud.Done++; s.cloud.Done >= s.cloud.Total {
 				s.cloud.Running = false
 			}
@@ -176,7 +245,7 @@ func (s *Server) startCloud(ids []string, notify string) (n, skipped int, why st
 }
 
 // applyCloud keeps a reading, tells the members when it changed, and gives notify its notice (mu held).
-func (s *Server) applyCloud(id string, c facts.Cloud, err error, notify string) {
+func (s *Server) applyCloud(id string, c facts.Cloud, err error, command, notify string) {
 	var d *Device
 	for _, x := range s.st.Inventory {
 		if x.ID == id {
@@ -198,7 +267,7 @@ func (s *Server) applyCloud(id string, c facts.Cloud, err error, notify string) 
 	case err != nil:
 		nc.Err = clean(err.Error(), 200)
 	case !c.Found:
-		nc.Err = "the switch does not know " + facts.CloudCommand(facts.Family(d.DeviceType))
+		nc.Err = "the output of " + command + " matched neither pattern of the check"
 	case c.Server == "":
 		nc.State = "off"
 	case c.Connected:
@@ -212,12 +281,17 @@ func (s *Server) applyCloud(id string, c facts.Cloud, err error, notify string) 
 	} else {
 		nc.Server = clean(c.Server, 200)
 	}
-	nc.Env, nc.Color = s.cloudEnv(nc.Server)
 	switch {
 	case old != nil && old.State == nc.State && nc.Since == "":
 		nc.Since = old.Since
 	case nc.Since == "":
 		nc.Since = now
+	}
+	if old != nil {
+		nc.LastConnected = old.LastConnected
+	}
+	if nc.State == "connected" && nc.Err == "" {
+		nc.LastConnected = now
 	}
 	d.Cloud = nc
 	changed := old == nil || old.State != nc.State || old.Server != nc.Server || old.Err != nc.Err
@@ -234,20 +308,16 @@ func (s *Server) applyCloud(id string, c facts.Cloud, err error, notify string) 
 
 // cloudText is the notice of a reading ("" when it failed).
 func cloudText(name string, c *DeviceCloud) string {
-	where := c.Env
-	if where == "" {
-		where = c.Server
-	}
 	if c.Err != "" {
 		return ""
 	}
 	switch c.State {
 	case "connected":
-		return fmt.Sprintf("☁ %s is in %s and connected", name, where)
+		return fmt.Sprintf("☁ %s is connected to %s", name, c.Server)
 	case "disconnected":
-		return fmt.Sprintf("☁ %s is onboarded in %s but not connected", name, where)
+		return fmt.Sprintf("☁ %s is set to %s but not connected", name, c.Server)
 	case "off":
-		return fmt.Sprintf("☁ %s is not onboarded in ExtremeCloud IQ (iqagent has no server)", name)
+		return fmt.Sprintf("☁ %s has no cloud server set (not onboarded)", name)
 	}
 	return ""
 }
@@ -309,33 +379,52 @@ func (s *Server) cloudLoop() {
 	}
 }
 
-// saveCloud: POST /api/admin/cloud {envs, onTake, every, onAdd} (owner and co-owners).
+// saveCloud: POST /api/admin/cloud {checks, defaults, onTake, every, onAdd} (owner and co-owners);
+// defaults: back to the checks the server starts with.
 func (s *Server) saveCloud(w http.ResponseWriter, r *http.Request, me *memberRec) {
 	if !manager(me) {
-		fail(w, 403, "only the owner and co-owners can change the cloud environments")
+		fail(w, 403, "only the owner and co-owners can change the cloud connector checks")
 		return
 	}
 	var b CloudSettings
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&b) != nil || len(b.Envs) > 100 {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&b) != nil || len(b.Checks) > 100 {
 		fail(w, 400, "bad request")
 		return
 	}
-	var envs []CloudEnv
-	for _, e := range b.Envs {
-		e.Name, e.Match = clean(e.Name, 40), clean(strings.TrimSpace(e.Match), 120)
-		if e.Name == "" && e.Match == "" {
+	var checks []CloudCheck
+	for _, c := range b.Checks {
+		c.Types, c.Command, c.Paging = clean(c.Types, 200), clean(c.Command, 200), clean(c.Paging, 200)
+		c.Server, c.Connected = strings.TrimSpace(c.Server), strings.TrimSpace(c.Connected)
+		if c.Types == "" && c.Command == "" {
 			continue
 		}
-		if e.Name == "" || e.Match == "" {
-			fail(w, 400, "each environment needs a name and the text its server address contains")
+		if c.Types == "" || c.Command == "" || c.Server == "" {
+			fail(w, 400, "each check needs device types, a command and the cloud server pattern")
 			return
 		}
-		if !cloudColors[e.Color] {
-			e.Color = "green"
+		if len(c.Server) > 300 || len(c.Connected) > 300 {
+			fail(w, 400, "a pattern is too long")
+			return
 		}
-		envs = append(envs, e)
+		if _, err := facts.ParseCloudWith("", c.Server, c.Connected); err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+		if re, _ := facts.CloudPattern(c.Server); re != nil && re.NumSubexp() < 1 {
+			fail(w, 400, "the cloud server pattern needs a ( ) group around the server: "+c.Server)
+			return
+		}
+		if c.ID == "" {
+			c.ID = randToken(6)
+		}
+		checks = append(checks, c)
 	}
-	s.st.CloudEnvs, s.st.NoCloudOnTake, s.st.CloudOnAdd = envs, !b.OnTake, b.OnAdd
+	if b.Defaults {
+		s.st.CloudChecks, s.st.CloudChecksSet = nil, false
+	} else {
+		s.st.CloudChecks, s.st.CloudChecksSet = checks, true
+	}
+	s.st.NoCloudOnTake, s.st.CloudOnAdd = !b.OnTake, b.OnAdd
 	switch {
 	case b.Every <= 0:
 		s.st.CloudEvery = -1
@@ -344,19 +433,74 @@ func (s *Server) saveCloud(w http.ResponseWriter, r *http.Request, me *memberRec
 	default:
 		s.st.CloudEvery = min(b.Every, 7*24*60)
 	}
-	// the environment names follow the table
-	for _, d := range s.st.Inventory {
-		if d.Cloud != nil {
-			d.Cloud.Env, d.Cloud.Color = s.cloudEnv(d.Cloud.Server)
-		}
-	}
-	s.log(me.Name, "changed the cloud environments")
+	s.log(me.Name, "changed the cloud connector checks")
 	if err := s.save(); err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
-	s.wake(true)
 	writeJSON(w, 200, s.cloudSettings())
+}
+
+// testCloud: POST /api/admin/cloud/test {check, output, device}: what the check finds in output, or in
+// what the command answers on that device (its id) - nothing is kept.
+func (s *Server) testCloud(w http.ResponseWriter, r *http.Request, me *memberRec) {
+	if !manager(me) {
+		fail(w, 403, "only the owner and co-owners can test cloud connector checks")
+		return
+	}
+	var b struct {
+		Check  CloudCheck `json:"check"`
+		Output string     `json:"output"`
+		Device string     `json:"device"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&b) != nil {
+		fail(w, 400, "bad request")
+		return
+	}
+	out := b.Output
+	if b.Device != "" {
+		var d *Device
+		for _, x := range s.st.Inventory {
+			if x.ID == b.Device {
+				d = x
+			}
+		}
+		if d == nil {
+			fail(w, 404, "no such device")
+			return
+		}
+		if strings.TrimSpace(b.Check.Command) == "" {
+			fail(w, 400, "type the command first")
+			return
+		}
+		l, ok := s.loginForType(d.DeviceType)
+		if !ok {
+			fail(w, 400, "no login for "+d.DeviceType+" (add one on Discover → Device logins)")
+			return
+		}
+		t := clirun.Target{Protocol: d.Protocol, Host: d.Host, Port: d.Port, User: l.User, Password: l.Password, HostKey: s.st.HostKeys[devKey(d)]}
+		run := s.runCLI
+		if run == nil {
+			run = clirun.Run
+		}
+		// the device answers while the lock is free: the rest of the team goes on
+		s.mu.Unlock()
+		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+		outs, _, err := run(ctx, t, strings.TrimSpace(b.Check.Paging), []string{strings.TrimSpace(b.Check.Command)})
+		cancel()
+		s.mu.Lock()
+		if err != nil {
+			fail(w, 502, d.Name+": "+err.Error())
+			return
+		}
+		out = strings.Join(outs, "\n")
+	}
+	c, err := facts.ParseCloudWith(out, b.Check.Server, b.Check.Connected)
+	res := map[string]any{"output": out, "cloud": c}
+	if err != nil {
+		res["error"] = err.Error()
+	}
+	writeJSON(w, 200, res)
 }
 
 // readCloud: POST /api/admin/cloud/read {ids} reads the cloud status now (no ids: every device).

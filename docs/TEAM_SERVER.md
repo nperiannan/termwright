@@ -24,20 +24,27 @@ Teams are **optional**. Without one, Termwright works exactly as before and send
 
 Passwords, usernames, keys, session files and terminal output are **never** sent: everyone logs in to the team's devices with their own login, kept on their own computer. The only logins on the team server are the **Device logins** an owner or co-owner sets on Discover, which the server itself uses to read model, serial number and MAC; members never get them.
 
-## Cloud status (ExtremeCloud IQ)
+## Cloud connector status
 
-The team server can tell everyone which ExtremeCloud IQ environment each switch is onboarded in, and whether it is connected now. It logs in with the **Device logins** (Discover) and runs:
+The team server can tell everyone which cloud each device is connected to (ExtremeCloud IQ, or any other) and whether it is connected now. It logs in with the **Device logins** (Discover), runs the command of the device type's **Cloud connector check** and logs out; nothing changes on the device.
 
-| Switch | Command | What it reads |
-|---|---|---|
-| EXOS / Switch Engine | `show iqagent` | *XIQ Address*; *Status* `CONNECTED TO XIQ` is connected, anything else is not |
-| VOSS / Fabric Engine | `show application iqagent` | *Server Address*; *Agent Oper State* `connected` is connected |
+**Cloud connector checks** (Discover, owner and co-owners) work like Device Facts in Termwright, one per device type:
 
-A switch with no server set is *not onboarded*. Nothing changes on the switch.
+| Field | Example (EXOS / Switch Engine) |
+|---|---|
+| Device types | `EXOS, Switch Engine` - a device whose device type contains one of them |
+| Command | `show iqagent` |
+| Paging off | `disable clipaging` |
+| Cloud server | `^\s*XIQ Address\s+(\S+)` - its first ( ) group is the server |
+| Connected when | `^\s*Status\s+CONNECTED TO XIQ\s*$` - found only when connected |
 
-- **Cloud environments** (Discover, owner and co-owners): a name, the text its server address contains and a colour - e.g. *DL2R1* for `dl2r1` (so `dl2r1.qa.xcloudiq.com` shows as DL2R1). The first that matches wins; with no match the address itself is shown.
-- **When it is read**: when a member opens or reserves a device (that member gets a notice such as *5520-48T-1 is in DL2R1 and connected*), every 60 minutes (*Every … minutes*, 0 for never), optionally when devices are added, and with **Read Cloud Status Now** (Inventory) or **Read Cloud Status** for the selected devices.
-- **Where it shows**: in every member's Session Manager (a cloud after the name and a *Cloud* section in the hover card) and on the admin page's Inventory (*Cloud* column, which you can sort, and filters per environment, *Not connected*, *Not onboarded* and *Not read*).
+A team starts with this check and one for VOSS / Fabric Engine (`show application iqagent`: *Server Address*, and *Agent Oper State* `connected`); change them, remove them (*Back to the defaults* restores them) or **+ Add Check** for another technology. Patterns are regular expressions matched line by line, case does not matter. **Edit** has a test: **Run on Device** (or paste the command's output) shows the server and status it finds and marks the lines it matched; select the value in the output and choose **Use Selection as Cloud Server** or **Use Selection as Connected** to have the pattern made. A device with no server set is *not onboarded*.
+
+**Device logins** has **+ Add Login for a Device Type** for devices other than EXOS, VOSS and Cisco IOS (e.g. *ArubaOS-CX*). The logins stay on the team server; members never get them.
+
+**When it is read**: when a member opens or reserves a device (that member gets a notice such as *5520-48T-1 is connected to dl2r1.qa.xcloudiq.com*), every 60 minutes (*every … minutes*, 0 for never), optionally when devices are added, and with **Read Cloud Status Now** (Inventory) or **Read Cloud Status** for the selected devices.
+
+**Where it shows**: in every member's Session Manager (a cloud after the name and a *Cloud* section in the hover card: status, server, last connected, when read) and on the admin page's Inventory (*Cloud* column, which you can sort, and filters per server, *Not connected*, *Not onboarded* and *Not read*).
 
 ## The team inventory
 

@@ -211,6 +211,7 @@ func (s *Server) inventoryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/facts", s.auth(s.readFacts))
 	mux.HandleFunc("POST /api/admin/cloud", s.auth(s.saveCloud))
 	mux.HandleFunc("POST /api/admin/cloud/read", s.auth(s.readCloud))
+	mux.HandleFunc("POST /api/admin/cloud/test", s.auth(s.testCloud))
 	mux.HandleFunc("GET /admin", s.adminPage)
 	mux.HandleFunc("GET /admin/icon.svg", s.adminIcon)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -348,11 +349,12 @@ type AdminState struct {
 	SSOInvite string     `json:"ssoInvite,omitempty"` // an invite without the key, for single sign-on
 	// Logins the server reads device facts with (never the passwords), whether it reads them when devices
 	// are added, and its reading now.
-	Logins     []LoginView   `json:"logins"`
-	FactsOnAdd bool          `json:"factsOnAdd"`
-	Facts      FactsRun      `json:"facts"`
-	Cloud      CloudSettings `json:"cloud"`    // the cloud environments and when they are read
-	CloudRun   FactsRun      `json:"cloudRun"` // the cloud status reading now
+	Logins     []LoginView     `json:"logins"`
+	FactsOnAdd bool            `json:"factsOnAdd"`
+	Facts      FactsRun        `json:"facts"`
+	Cloud      CloudSettings   `json:"cloud"`      // the cloud environments and when they are read
+	CloudRun   FactsRun        `json:"cloudRun"`   // the cloud status reading now
+	TypeLogins []TypeLoginView `json:"typeLogins"` // the server's logins for other device types
 }
 
 // SSOView is the single sign-on setup as the admin page shows it.
@@ -386,7 +388,7 @@ func (s *Server) adminState(w http.ResponseWriter, r *http.Request, me *memberRe
 	stat := s.statusFor(me)
 	stat.Notes = []Note{}
 	st := AdminState{Team: t, Inventory: inv, Pending: p, Activity: act, Me: me.ID, Invite: link, Status: stat,
-		Logins: s.loginViews(), FactsOnAdd: !s.st.NoFactsOnAdd, Facts: s.facts, Cloud: s.cloudSettings(), CloudRun: s.cloud}
+		Logins: s.loginViews(), FactsOnAdd: !s.st.NoFactsOnAdd, Facts: s.facts, Cloud: s.cloudSettings(), CloudRun: s.cloud, TypeLogins: s.typeLoginViews()}
 	if me.Role == RoleOwner {
 		st.SSO = &SSOView{}
 		if c := s.st.SSO; c != nil {

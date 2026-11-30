@@ -118,6 +118,7 @@
 .hcard .tsh .ccl { margin-left: 0; }
 .cenv { font-weight: 700; font-size: 11.5px; padding: 0 8px; border-radius: 999px; line-height: 18px;
   &.cl-ok { background: color-mix(in srgb, var(--ok, #22c55e) 16%, transparent); color: var(--ok, #22c55e); }
-  &.cl-warn { background: color-mix(in srgb, #f0b429 18%, transparent); color: #f0b429; } }
+  &.cl-warn { background: color-mix(in srgb, #f0b429 18%, transparent); color: #f0b429; }
+  &.cl-off, &.cl-err { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); font-weight: 600; } }
 :root.light .cenv.cl-warn { color: #b45309; }
 .hcard .tsh .ctx { font-weight: 400; }

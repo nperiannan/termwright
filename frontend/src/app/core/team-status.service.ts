@@ -12,10 +12,10 @@ export interface Reservation { id: string; device: DeviceRef; by: string; name: 
 export interface InUse { device: DeviceRef; by: string; name: string; since: string; }
 export interface LastUse { device: DeviceRef; name: string; s: number; e: number; }
 /** A device's ExtremeCloud IQ status as the team server read it (show iqagent / show application iqagent). */
-export interface DeviceCloud { state: '' | 'connected' | 'disconnected' | 'off'; server?: string; env?: string; color?: string; at: string; since?: string; err?: string; }
+export interface DeviceCloud { state: '' | 'connected' | 'disconnected' | 'off'; server?: string; at: string; since?: string; lastConnected?: string; err?: string; }
 export interface CloudStatus extends DeviceCloud { device: DeviceRef; }
 /** The cloud status as the Session Manager shows it. */
-export interface CloudView { cls: 'ok' | 'warn' | 'off' | 'err'; name: string; text: string; server: string; read: string; err?: string; title: string; team: string; }
+export interface CloudView { cls: 'ok' | 'warn' | 'off' | 'err'; text: string; server: string; read: string; last?: string; err?: string; title: string; team: string; }
 export interface TeamStatus { rev: number; me: string; inUse: InUse[]; reserved: Reservation[]; last?: LastUse[];
   /** the other members with my name: me on another computer */ also?: string[];
   /** the devices I wait for */ watching?: DeviceRef[];
@@ -201,13 +201,13 @@ export class TeamStatusService {
     for (const v of this.views().values()) {
       const c = (v.status.cloud ?? []).find(c => sameDevice(s, c.device));
       if (!c) continue;
-      const ago = c.at ? span((Date.now() - Date.parse(c.at)) / 1000) + ' ago' : '';
-      const read = 'by the team server' + (ago ? ', ' + ago : '');
-      const name = c.env || c.server || '';
-      if (!c.state) return { cls: 'err', name: '', text: 'not read', server: '', read, err: c.err, title: 'Cloud: not read - ' + (c.err ?? ''), team: v.team };
-      if (c.state === 'off') return { cls: 'off', name: '', text: 'not onboarded', server: '', read, err: c.err, title: 'Cloud: not onboarded (iqagent has no server)', team: v.team };
+      const ago = (t?: string) => t ? span((Date.now() - Date.parse(t)) / 1000) + ' ago' : '';
+      const read = 'by the team server' + (c.at ? ', ' + ago(c.at) : '');
+      const last = c.state !== 'connected' && c.lastConnected ? ago(c.lastConnected) : undefined;
+      if (!c.state) return { cls: 'err', text: 'not read', server: '', read, err: c.err, title: 'Cloud: not read - ' + (c.err ?? ''), team: v.team };
+      if (c.state === 'off') return { cls: 'off', text: 'not onboarded', server: '', read, last, err: c.err, title: 'Cloud: not onboarded (no cloud server set)', team: v.team };
       const ok = c.state === 'connected', text = ok ? 'connected' : 'not connected';
-      return { cls: ok ? 'ok' : 'warn', name, text, server: c.server ?? '', read, err: c.err, title: `Cloud: ${name} · ${text} (read ${ago})`, team: v.team };
+      return { cls: ok ? 'ok' : 'warn', text, server: c.server ?? '', read, last, err: c.err, title: `Cloud: ${text} · ${c.server ?? ''} (read ${ago(c.at)})`, team: v.team };
     }
     return null;
   }

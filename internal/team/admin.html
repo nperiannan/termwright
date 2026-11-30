@@ -66,7 +66,11 @@ tr.f td{background:var(--card2);font-weight:600;cursor:pointer}td a,.link{color:
 .pill{display:inline-block;font-size:11px;border-radius:10px;padding:1px 8px;background:color-mix(in srgb,var(--text) 7%,transparent);white-space:nowrap;font-weight:500}
 .cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}.cwarn{color:var(--warn)}
 .cbar{padding:7px 16px;gap:6px}.cchip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}.cchip b{margin-left:4px}.cchip.on{border-color:var(--accent);color:var(--accent)}
-.cenvs{display:grid;grid-template-columns:minmax(120px,180px) minmax(180px,340px) 120px auto;gap:8px 12px;align-items:center;padding:4px 16px 10px}.cenvs>span{font-size:12px;color:var(--muted)}
+dialog.cdlg{width:min(1100px,96vw)}dialog .cform{width:100%}.cedit{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.2fr)}.cedit .g{grid-template-columns:120px 1fr;align-content:start}.cedit .g input{width:100%}
+.ctest{padding:16px 18px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:8px;min-width:0}.ctest .crow{display:flex;gap:8px;flex-wrap:wrap}.ctest select{flex:1;min-width:0}
+.ctest textarea{height:150px;font:12px/1.45 var(--mono,ui-monospace,Menlo,monospace);white-space:pre;resize:vertical}.cres .kv{grid-template-columns:110px 1fr;margin-bottom:6px}
+pre.chl{margin:0;max-height:200px;overflow:auto;font:12px/1.45 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}.hls{background:color-mix(in srgb,var(--accent) 22%,transparent)}.hlc{background:color-mix(in srgb,var(--ok) 24%,transparent)}
+@media(max-width:900px){.cedit{grid-template-columns:1fr}.ctest{border-left:0;border-top:1px solid var(--line)}}
 .pill.in{background:var(--soft);color:var(--accent)}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}.dot.off{background:var(--muted);opacity:.45}
 .empty{padding:30px;text-align:center;color:var(--muted)}
@@ -545,7 +549,7 @@ function nowOf(d) {
 function invRows() {
   const f = figures(), fig = new Map((f ? f.list : []).map(p => [p.d.id, p])), q = ui.filter.toLowerCase();
   return st.inventory.devices.filter(d => {
-    if (q && ![d.name, d.hostname, d.model, d.serial, d.host, d.folder, d.deviceType, d.mac, d.baseMac, d.description, d.cloud && d.cloud.env, d.cloud && d.cloud.server].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![d.name, d.hostname, d.model, d.serial, d.host, d.folder, d.deviceType, d.mac, d.baseMac, d.description, d.cloud && d.cloud.server].join(' ').toLowerCase().includes(q)) return false;
     if (ui.invCloud && !cloudIs(d, ui.invCloud)) return false;
     if (ui.invFolder && !(d.folder === ui.invFolder || d.folder.startsWith(ui.invFolder + '/'))) return false;
     if (ui.invType && (d.deviceType || '(no type)') !== ui.invType) return false;
@@ -561,7 +565,7 @@ function invRows() {
 function invVal(d, k, fig) {
   const p = fig.get(d.id) || {};
   return ({ name: shownName(d), type: [d.deviceType, d.protocol].filter(Boolean).join(' '), model: d.model || '', serial: d.serial || '', mac: d.baseMac || d.mac || '',
-    folder: d.folder || '', now: nowOf(d).rank, cloud: d.cloud && d.cloud.state ? (d.cloud.state === 'off' ? '~' : (d.cloud.env || d.cloud.server) + (d.cloud.state === 'connected' ? '' : ' ~')) : '', util: p.util || 0, last: p.last || 0 })[k];
+    folder: d.folder || '', now: nowOf(d).rank, cloud: d.cloud && d.cloud.state ? (d.cloud.state === 'off' ? '~' : d.cloud.server + (d.cloud.state === 'connected' ? '' : ' ~')) : '', util: p.util || 0, last: p.last || 0 })[k];
 }
 function invCmp(a, b, fig) {
   const [k, dir] = ui.sort.inv, byName = (a.folder + '/' + a.name).localeCompare(b.folder + '/' + b.name, undefined, { numeric: true });
@@ -612,59 +616,105 @@ function factCells(d) {
   const mac = d.baseMac ? `<span class="mono" title="${esc('Base MAC address. ' + how)}">${esc(d.baseMac)}</span>` : d.mac ? `<span class="mono muted" title="Seen on the network; the device's own base MAC is read with Read Device Facts">${esc(d.mac)}</span>` : '<span class="muted">-</span>';
   return (col('model') ? `<td class="small nw">${d.model ? esc(d.model) : '<span class="muted">-</span>'}</td>` : '') + (col('serial') ? `<td class="small nw">${ser}</td>` : '') + (col('mac') ? `<td class="small nw">${mac}</td>` : '');
 }
-// ---------- cloud status (ExtremeCloud IQ) ----------
-const CLOUD_HEX = { green: '#16a34a', blue: '#2563eb', red: '#dc2626', amber: '#d97706', violet: '#7c3aed', grey: '#6b7280' };
-// k: env:NAME (connected or not), disc (onboarded, not connected), off (not onboarded), unread
+// ---------- cloud connector status ----------
+// k: srv:ADDRESS (connected or not), disc (set to a server, not connected), off (no server), unread
 function cloudIs(d, k) {
   const c = d.cloud;
   if (k === 'unread') return !c || !c.state;
   if (!c || !c.state) return false;
   if (k === 'off') return c.state === 'off';
   if (k === 'disc') return c.state === 'disconnected';
-  return c.state !== 'off' && k === 'env:' + (c.env || c.server);
+  return c.state !== 'off' && k === 'srv:' + c.server;
 }
 function cloudCell(d) {
   const c = d.cloud;
   if (!c) return '<span class="muted">-</span>';
-  const when = `Read ${ago(c.at)} ago by the team server` + (c.err ? '. Last try failed: ' + c.err : '');
+  const when = `Read ${ago(c.at)} ago by the team server` + (c.lastConnected && c.state !== 'connected' ? `. Last connected ${ago(c.lastConnected)} ago` : '') + (c.err ? '. Last try failed: ' + c.err : '');
   if (!c.state) return `<span class="pill bad" title="${esc(c.err + ' (' + ago(c.at) + ' ago)')}">not read</span>`;
-  if (c.state === 'off') return `<span class="pill" title="${esc(when + '. Its iqagent has no server set.')}">Not onboarded</span>`;
-  const hex = CLOUD_HEX[c.color], dot = c.env && hex ? `<i class="cdot" style="background:${hex}"></i>` : '';
-  return `<span class="pill ${c.state === 'connected' ? 'ok' : 'warn'}" title="${esc(c.server + '. ' + when)}">${dot}${esc(c.env || c.server)}</span> <span class="${c.state === 'connected' ? 'up' : 'cwarn'}">${c.state === 'connected' ? 'connected' : 'not connected'}</span>`;
+  if (c.state === 'off') return `<span class="pill" title="${esc(when + '. No cloud server is set.')}">Not onboarded</span>`;
+  const ok = c.state === 'connected';
+  return `<span class="${ok ? 'up' : 'cwarn'}" title="${esc(when)}">${ok ? 'connected' : 'not connected'}</span> <span class="mono small muted" title="${esc(when)}">${esc(c.server)}</span>${!ok && c.lastConnected ? `<div class="muted small">last connected ${ago(c.lastConnected)} ago</div>` : ''}`;
 }
 function cloudBar(devs) {
-  const read = devs.filter(d => d.cloud && d.cloud.state), envs = new Map();
-  for (const d of read) if (d.cloud.state !== 'off') { const k = d.cloud.env || d.cloud.server; envs.set(k, { n: (envs.get(k)?.n || 0) + 1, hex: CLOUD_HEX[d.cloud.color] }); }
-  const chip = (k, n, label, dot) => `<span class="cchip ${ui.invCloud === k ? 'on' : ''}" data-icl="${esc(k)}">${dot ? `<i class="cdot" style="background:${dot}"></i>` : ''}${esc(label)} <b>${n}</b></span>`;
+  const read = devs.filter(d => d.cloud && d.cloud.state), srv = new Map();
+  for (const d of read) if (d.cloud.state !== 'off') srv.set(d.cloud.server, (srv.get(d.cloud.server) || 0) + 1);
+  const chip = (k, n, label, dot, mono) => `<span class="cchip ${ui.invCloud === k ? 'on' : ''}" data-icl="${esc(k)}">${dot ? `<i class="cdot" style="background:${dot}"></i>` : ''}<span class="${mono ? 'mono' : ''}">${esc(label)}</span> <b>${n}</b></span>`;
   const disc = read.filter(d => d.cloud.state === 'disconnected').length, off = read.filter(d => d.cloud.state === 'off').length, unread = devs.filter(d => tracked(d.deviceType) && (!d.cloud || !d.cloud.state)).length;
   const run = st.cloudRun && st.cloudRun.running ? `<span class="pill in">Reading the cloud status… ${st.cloudRun.done} of ${st.cloudRun.total}</span>` : '';
-  return `<div class="tool cbar"><span class="muted small">Cloud</span>${[...envs].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => chip('env:' + k, v.n, k, v.hex || 'var(--ok)')).join('')}
+  return `<div class="tool cbar"><span class="muted small">Cloud</span>${[...srv].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => chip('srv:' + k, n, k, '', true)).join('')}
     ${disc ? chip('disc', disc, 'Not connected', 'var(--warn)') : ''}${off ? chip('off', off, 'Not onboarded', 'var(--muted)') : ''}${unread ? chip('unread', unread, 'Not read') : ''}
-    ${run}<span class="sp"></span><a class="link small" data-go="discover" title="Environments and when the cloud status is read">Environments…</a><button id="rcl" title="Read every network device's cloud status now">Read Cloud Status Now</button></div>`;
+    ${run}<span class="sp"></span><a class="link small" data-go="discover" title="The cloud connector checks and when the status is read">Checks…</a><button id="rcl" title="Read every network device's cloud status now">Read Cloud Status Now</button></div>`;
 }
-// The cloud environments (owner, co-owners): server address → name, and when the server reads it.
+// The cloud connector checks (owner, co-owners): per device type a command and two patterns; when they are read.
 function cloudCard() {
   if (!st.cloud) return '';
-  const cs = st.cloud;
-  if (!ui.cenv) ui.cenv = cs.envs.map(e => ({ ...e }));
-  const v = (i, f) => esc(ui['ce:' + i + ':' + f] ?? ui.cenv[i][f] ?? '');
-  const rows = ui.cenv.map((e, i) => `<input data-k="ce:${i}:name" value="${v(i, 'name')}" placeholder="DL2R1"><input data-k="ce:${i}:match" class="mono" value="${v(i, 'match')}" placeholder="dl2r1">
-    <select data-k="ce:${i}:color">${Object.keys(CLOUD_HEX).map(c => `<option value="${c}" ${(ui['ce:' + i + ':color'] ?? e.color ?? 'green') === c ? 'selected' : ''}>${c[0].toUpperCase() + c.slice(1)}</option>`).join('')}</select>
-    <button class="ib d" data-cdel="${i}" title="Remove">${ico('trash')}</button>`).join('');
-  const ev = ui.cevery ?? String(cs.every);
-  return `<div class="card"><h3>Cloud environments<span class="sp"></span><small>which ExtremeCloud IQ a switch is onboarded in</small></h3>
-    <p class="muted small" style="margin:4px 16px 8px;max-width:980px">A switch's iqagent server address is matched against these, top to bottom (case does not matter); with no match its address is shown.</p>
-    <div class="cenvs"><span>Name</span><span>Server address contains</span><span>Colour</span><span></span>${rows}</div>
-    <div style="padding:0 16px 10px"><button id="cadd">+ Add Environment</button></div>
-    <div class="opts" style="align-items:center;flex-wrap:wrap;gap:14px"><label><input type="checkbox" id="ctake" ${cs.onTake ? 'checked' : ''}> When a member opens or reserves a device (they get a notice)</label>
-      <label>Every <input data-k="cevery" type="number" min="0" style="width:70px" value="${esc(ev)}"> minutes (0: never)</label>
-      <label><input type="checkbox" id="cadd2" ${cs.onAdd ? 'checked' : ''}> When devices are added</label><span class="sp"></span><button class="p" id="csave">Save</button></div>
-    <p class="muted small" style="margin:0 16px 14px;max-width:980px">It uses the EXOS and VOSS logins above and runs <span class="mono">show iqagent</span> (EXOS / Switch Engine: XIQ Address, and Status <i>CONNECTED TO XIQ</i>) or <span class="mono">show application iqagent</span> (VOSS / Fabric Engine: Server Address, and Agent Oper State <i>connected</i>). Nothing changes on the switch.</p></div>`;
+  const cs = st.cloud, ev = ui.cevery ?? String(cs.every);
+  const rows = cs.checks.map((c, i) => `<tr><td>${c.types.split(',').map(t => t.trim()).filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join(' ')}</td>
+      <td class="mono small">${esc(c.command)}</td><td class="mono small">${esc(c.server)}</td><td class="mono small">${esc(c.connected || '-')}</td>
+      <td class="acts"><button class="ib" data-cedit="${i}" title="Edit and test">${ico('edit')}</button><button class="ib d" data-cdel="${i}" title="Remove">${ico('trash')}</button></td></tr>`).join('');
+  return `<div class="card"><h3>Cloud connector checks<span class="sp"></span><small>which cloud a device is connected to, per device type</small></h3>
+    <div class="scroll"><table><thead><tr><th>Device types</th><th>Command</th><th>Cloud server (first ( ) group)</th><th>Connected when</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5" class="empty">No checks: no device is read.</td></tr>'}</tbody></table></div>
+    <div class="opts" style="align-items:center"><button id="cnew">+ Add Check</button><span class="muted small">A device uses the first check whose device types its device type contains (case does not matter).</span><span class="sp"></span>${cs.defaults ? '<span class="muted small">the checks the server starts with</span>' : '<a class="link small" id="cdef">Back to the defaults</a>'}</div>
+    <div class="opts" style="align-items:center;flex-wrap:wrap;gap:14px;border-top:1px solid var(--line)"><b class="small">Read it</b><label><input type="checkbox" id="ctake" ${cs.onTake ? 'checked' : ''}> when a member opens or reserves a device (they get a notice)</label>
+      <label>every <input data-k="cevery" type="number" min="0" style="width:70px" value="${esc(ev)}"> minutes (0: never)</label>
+      <label><input type="checkbox" id="cadd2" ${cs.onAdd ? 'checked' : ''}> when devices are added</label><span class="sp"></span><button class="p" id="csave">Save</button></div>
+    <p class="muted small" style="margin:0 16px 14px;max-width:980px">The server logs in with the device logins above, turns paging off, runs the command and logs out: nothing changes on the device. Patterns are regular expressions matched line by line; case does not matter.</p></div>`;
 }
-function cenvRead() { return (ui.cenv || []).map((e, i) => ({ name: (ui['ce:' + i + ':name'] ?? e.name ?? '').trim(), match: (ui['ce:' + i + ':match'] ?? e.match ?? '').trim(), color: ui['ce:' + i + ':color'] ?? e.color ?? 'green' })); }
-function cenvSet(l) { for (const k of Object.keys(ui)) if (k.startsWith('ce:')) delete ui[k]; ui.cenv = l; }
+function cloudSave(checks, extra) {
+  const cs = st.cloud;
+  return api('POST', '/api/admin/cloud', { checks, onTake: cs.onTake, every: cs.every, onAdd: cs.onAdd, ...(extra || {}) });
+}
+// Add / Edit a check, with a test: run it on a device or paste the output; select text to make a pattern.
+function cloudEdit(i) {
+  const cs = st.cloud, c = i >= 0 ? { ...cs.checks[i] } : { types: '', command: '', paging: '', server: '', connected: '' }, dlg = $('#dlg');
+  const devs = [...st.inventory.devices].filter(d => d.protocol === 'SSH2' || d.protocol === 'Telnet');
+  dlg.classList.add('cdlg'); dlg.innerHTML = `<form method="dialog" class="cform"><h3>${i >= 0 ? 'Edit Check' : 'Add Check'}</h3><div class="cedit"><div class="g">
+    <label>Device types</label><input name="types" value="${esc(c.types)}" required placeholder="EXOS, Switch Engine">
+    <label>Command</label><input name="command" class="mono" value="${esc(c.command)}" required placeholder="show iqagent">
+    <label>Paging off</label><input name="paging" class="mono" value="${esc(c.paging || '')}" placeholder="(none) e.g. disable clipaging">
+    <label>Cloud server</label><input name="server" class="mono" value="${esc(c.server)}" required placeholder="^\\s*XIQ Address\\s+(\\S+)">
+    <label>Connected when</label><input name="connected" class="mono" value="${esc(c.connected)}" placeholder="^\\s*Status\\s+CONNECTED TO XIQ">
+    <span></span><span class="muted small">Cloud server: its first ( ) group is the address. Connected when: found only when it is connected.</span></div>
+    <div class="ctest"><div class="crow"><select id="cdev">${devs.map(d => `<option value="${d.id}">${esc(shownName(d))} (${esc(d.host)}${d.deviceType ? ' · ' + esc(d.deviceType) : ''})</option>`).join('')}</select><button type="button" id="crun">Run on Device</button></div>
+      <textarea id="cout" spellcheck="false" placeholder="…or paste the command's output here"></textarea>
+      <div class="crow"><button type="button" id="cusesrv" title="Select the server address in the output first">Use Selection as Cloud Server</button><button type="button" id="cusecon" title="Select the words that mean connected first">Use Selection as Connected</button></div>
+      <div id="cres" class="cres muted small">Run the command on a device or paste its output to see what the check finds.</div></div></div>
+    <div class="ft"><button value="cancel" formnovalidate>Cancel</button><button class="p" value="ok">Save Check</button></div></form>`;
+  const f = dlg.querySelector('form'), val = n => f.elements[n].value, out = $('#cout');
+  const sortDevs = () => { const t = val('types'), sel = $('#cdev'), m = d => t.split(',').some(x => x.trim() && (d.deviceType || '').toLowerCase().includes(x.trim().toLowerCase()));
+    const cur = sel.value; sel.innerHTML = [...devs].sort((a, b) => m(b) - m(a)).map(d => `<option value="${d.id}">${esc(shownName(d))} (${esc(d.host)}${d.deviceType ? ' · ' + esc(d.deviceType) : ''})</option>`).join(''); if (cur) sel.value = cur; };
+  const check = () => ({ types: val('types'), command: val('command'), paging: val('paging'), server: val('server'), connected: val('connected') });
+  let tm;
+  const show = r => {
+    const lines = (r.output || '').split('\n'), cl = r.cloud || {};
+    const hl = lines.map((l, n) => `<span class="${n === cl.serverLine ? 'hls' : n === cl.connLine ? 'hlc' : ''}">${esc(l)}</span>`).join('\n');
+    const status = !cl.found ? '<span class="pill bad">neither pattern matched</span>' : !cl.server ? '<span class="pill">no server - not onboarded</span>' : cl.connected ? '<span class="pill ok">connected</span>' : '<span class="pill warn">not connected</span>';
+    $('#cres').innerHTML = (r.error ? `<div class="pill bad">${esc(r.error)}</div>` : `<div class="kv"><span>Cloud server</span><b class="mono">${esc(cl.server || '-')}</b><span>Status</span><b>${status}</b></div>`) + (r.output ? `<pre class="chl">${hl}</pre>` : '');
+  };
+  const test = () => { clearTimeout(tm); tm = setTimeout(async () => { if (!out.value.trim()) return; try { show(await api('POST', '/api/admin/cloud/test', { check: check(), output: out.value })); } catch (e) { $('#cres').textContent = e.message; } }, 250); };
+  f.addEventListener('input', e => { if (e.target.name === 'types') sortDevs(); test(); });
+  $('#crun').onclick = async () => { $('#cres').textContent = 'Logging in and running ' + val('command') + '…';
+    try { const r = await api('POST', '/api/admin/cloud/test', { check: check(), device: $('#cdev').value }); out.value = r.output || ''; show(r); } catch (e) { $('#cres').innerHTML = `<span class="pill bad">${esc(e.message)}</span>`; } };
+  const pick = kind => {
+    const a = out.selectionStart, z = out.selectionEnd, t = out.value, sel = t.slice(a, z).trim();
+    if (!sel || sel.includes('\n')) return flash('Select a value on one line of the output first', true);
+    const ls = t.lastIndexOf('\n', a - 1) + 1, pre = t.slice(ls, a).trim(), rx = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    if (!pre) return flash('The value needs a label before it on its line (such as "Server Address :")', true);
+    f.elements[kind === 'srv' ? 'server' : 'connected'].value = kind === 'srv' ? `^\\s*${rx(pre)}\\s*(\\S+)` : `^\\s*${rx(pre)}\\s*${rx(sel)}`;
+    test();
+  };
+  $('#cusesrv').onclick = () => pick('srv'); $('#cusecon').onclick = () => pick('con');
+  sortDevs(); dlg.showModal();
+  dlg.onclose = () => { dlg.classList.remove('cdlg'); if (dlg.returnValue !== 'ok') return; const l = cs.checks.map(x => ({ ...x })); const n = { ...c, ...check() };
+    if (i >= 0) l[i] = n; else l.push(n);
+    act(() => cloudSave(l), i >= 0 ? 'Check saved' : 'Check added'); };
+}
 function cloudMsg(r) { return `Reading the cloud status of ${r.started} devices` + (r.skipped ? ` (${r.skipped} skipped: ${r.why})` : ''); }
 function cloudPoll() { setTimeout(async () => { await load(false); if (st.cloudRun && st.cloudRun.running) cloudPoll(); }, 2000); }
+// The server's logins for other device types (besides EXOS, VOSS and Cisco IOS).
+function tlRead() { return (ui.tlog || st.typeLogins || []).map((l, i) => ({ id: l.id || '', types: (ui['tl:' + i + ':types'] ?? l.types ?? '').trim(), user: (ui['tl:' + i + ':user'] ?? l.user ?? '').trim(), password: ui['tl:' + i + ':pw'] ?? '', hasPassword: l.hasPassword })); }
+function tlSet(l) { for (const k of Object.keys(ui)) if (k.startsWith('tl:')) delete ui[k]; ui.tlog = l; }
 function defPort(p) { return ({ SSH2: 22, Telnet: 23, RDP: 3389, VNC: 5900 })[p] || 0; }
 function ago(t) {
   if (!t) return ''; const s = (Date.now() - (typeof t === 'number' ? t : Date.parse(t))) / 1000;
@@ -771,8 +821,10 @@ function loginsCard() {
     <div class="logins"><span>Device type</span><span>User</span><span>Password</span><span></span>
     ${L.map(l => `<b>${esc(l.label)}</b><input data-k="lu:${l.family}" value="${v('lu:' + l.family, l.user)}" placeholder="(none)" autocomplete="off">
       <input type="password" data-k="lp:${l.family}" value="${v('lp:' + l.family, '')}" placeholder="${l.isDefault ? (l.hasPassword ? '(factory default)' : '(empty)') : l.hasPassword ? '•••••• (kept)' : '(empty)'}" autocomplete="new-password">
-      <span>${l.isDefault ? `<span class="muted small">${l.user ? 'factory default' : 'not set'}</span>` : `<a class="link small" data-ldef="${l.family}">Use factory default</a>`}</span>`).join('')}</div>
-    <div class="opts" style="align-items:center"><label><input type="checkbox" id="fadd" ${st.factsOnAdd ? 'checked' : ''}> Read them when devices are added to the inventory</label><span class="sp"></span><button class="p" id="lsave">Save logins</button></div>
+      <span>${l.isDefault ? `<span class="muted small">${l.user ? 'factory default' : 'not set'}</span>` : `<a class="link small" data-ldef="${l.family}">Use factory default</a>`}</span>`).join('')}
+    ${tlRead().map((l, i) => `<input data-k="tl:${i}:types" value="${esc(l.types)}" placeholder="Device types, e.g. ArubaOS-CX"><input data-k="tl:${i}:user" value="${esc(l.user)}" placeholder="user" autocomplete="off">
+      <input type="password" data-k="tl:${i}:pw" value="${esc(ui['tl:' + i + ':pw'] ?? '')}" placeholder="${l.hasPassword ? '•••••• (kept)' : '(empty)'}" autocomplete="new-password"><span><a class="link small" data-tldel="${i}" style="color:var(--bad)">Remove</a></span>`).join('')}</div>
+    <div class="opts" style="align-items:center"><label><input type="checkbox" id="fadd" ${st.factsOnAdd ? 'checked' : ''}> Read them when devices are added to the inventory</label><button id="tladd" title="A login for devices of other device types, for their cloud connector check">+ Add Login for a Device Type</button><span class="sp"></span><button class="p" id="lsave">Save logins</button></div>
     <p class="muted small" style="margin:0 16px 14px;max-width:980px">The team server logs in over SSH (Telnet when that is the device's protocol), turns paging off, runs <span class="mono">show switch</span> and <span class="mono">show version</span> (EXOS), <span class="mono">show sys-info</span> (VOSS) or <span class="mono">show version</span> (Cisco IOS) and logs out: nothing changes on the device. The logins stay on the team server; members never get them. To read devices again, select them on Inventory and choose <i>Read Device Facts</i>. Members' Termwright also sends these facts when they connect.</p></div>`;
 }
 function dtOf(r) { return ui.dts[r.ip] ?? (r.platform || ''); }
@@ -948,7 +1000,10 @@ function wire() {
   // discover
   on('#scan', 'onclick', async () => { ui.ssel.clear(); ui.dts = {}; try { await api('POST', '/api/admin/scan', { targets: ui.targets || (scan ? scan.targets : ''), community: ui.community }); poll(); } catch (e) { flash(e.message, true); } });
   on('#lsave', 'onclick', () => { const L = st.logins.map(l => ({ family: l.family, user: ui['lu:' + l.family] ?? l.user, password: ui['lp:' + l.family] || '' }));
-    act(() => api('POST', '/api/admin/logins', { logins: L, factsOnAdd: $('#fadd').checked }).then(r => { st.logins.forEach(l => { delete ui['lu:' + l.family]; delete ui['lp:' + l.family]; }); return r; }), 'Device logins saved'); });
+    const T = tlRead().filter(l => l.types || l.user).map(({ id, types, user, password }) => ({ id, types, user, password }));
+    act(() => api('POST', '/api/admin/logins', { logins: L, factsOnAdd: $('#fadd').checked, typeLogins: T }).then(r => { st.logins.forEach(l => { delete ui['lu:' + l.family]; delete ui['lp:' + l.family]; }); tlSet(undefined); return r; }), 'Device logins saved'); });
+  on('#tladd', 'onclick', () => { tlSet([...tlRead(), { id: '', types: '', user: '', hasPassword: false }]); render(); });
+  on('[data-tldel]', 'onclick', e => { const l = tlRead(); l.splice(Number(e.currentTarget.dataset.tldel), 1); tlSet(l); render(); });
   on('[data-ldef]', 'onclick', e => { const f = e.target.dataset.ldef; delete ui['lu:' + f]; delete ui['lp:' + f]; act(() => api('POST', '/api/admin/logins', { reset: f, factsOnAdd: st.factsOnAdd }), 'Back to the factory default login'); });
   on('#rdf', 'onclick', () => act(() => api('POST', '/api/admin/facts', { ids: [...ui.sel] }).then(r => { factsPoll(); return r; }), r => `Reading the facts of ${r.started} devices` + (r.skipped ? ` (${r.skipped} skipped: ${r.why})` : '')));
   on('#stop', 'onclick', () => api('POST', '/api/admin/scan/stop').catch(() => {}));
@@ -956,10 +1011,11 @@ function wire() {
   on('#rcs', 'onclick', () => act(() => api('POST', '/api/admin/cloud/read', { ids: [...ui.sel] }).then(r => { cloudPoll(); return r; }), cloudMsg));
   on('#rcl', 'onclick', () => act(() => api('POST', '/api/admin/cloud/read', {}).then(r => { cloudPoll(); return r; }), cloudMsg));
   on('[data-icl]', 'onclick', e => { const k = e.currentTarget.dataset.icl; ui.invCloud = ui.invCloud === k ? '' : k; render(); });
-  on('#cadd', 'onclick', () => { cenvSet([...cenvRead(), { name: '', match: '', color: 'green' }]); render(); });
-  on('[data-cdel]', 'onclick', e => { const i = Number(e.currentTarget.dataset.cdel), l = cenvRead(); l.splice(i, 1); cenvSet(l); render(); });
-  on('#csave', 'onclick', () => act(() => api('POST', '/api/admin/cloud', { envs: cenvRead().filter(e => e.name || e.match), onTake: $('#ctake').checked, every: Number(ui.cevery ?? st.cloud.every) || 0, onAdd: $('#cadd2').checked })
-    .then(r => { cenvSet(undefined); delete ui.cevery; return r; }), 'Cloud environments saved'));
+  on('#cnew', 'onclick', () => cloudEdit(-1));
+  on('[data-cedit]', 'onclick', e => cloudEdit(Number(e.currentTarget.dataset.cedit)));
+  on('[data-cdel]', 'onclick', e => { const i = Number(e.currentTarget.dataset.cdel), l = st.cloud.checks.filter((_, j) => j !== i); if (confirm('Remove the check for ' + st.cloud.checks[i].types + '?')) act(() => cloudSave(l), 'Check removed'); });
+  on('#cdef', 'onclick', () => { if (confirm('Back to the checks the server starts with (EXOS / Switch Engine and VOSS / Fabric Engine)? Your own checks are removed.')) act(() => cloudSave([], { defaults: true }), 'Back to the default checks'); });
+  on('#csave', 'onclick', () => act(() => cloudSave(st.cloud.checks, { onTake: $('#ctake').checked, every: Number(ui.cevery ?? st.cloud.every) || 0, onAdd: $('#cadd2').checked }).then(r => { delete ui.cevery; return r; }), 'Saved'));
   on('#sadd', 'onclick', () => {
     const devices = scan.results.filter(r => ui.ssel.has(r.ip)).map(r => ({ name: r.name || r.ip, folder: ui.scanFolder.trim(), host: r.ip, port: r.port || 0, protocol: r.protocol || 'SSH2', deviceType: dtOf(r), mac: r.mac,
       description: [r.vendor, r.platform].filter(Boolean).join(' ') }));

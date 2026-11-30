@@ -81,6 +81,8 @@ func (s *Server) saveLogins(w http.ResponseWriter, r *http.Request, me *memberRe
 		} `json:"logins"`
 		Reset      string `json:"reset"`
 		FactsOnAdd bool   `json:"factsOnAdd"`
+		// TypeLogins: when given, the logins for other device types (a password "" keeps the one of that id)
+		TypeLogins *[]TypeLogin `json:"typeLogins"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&b) != nil {
 		fail(w, 400, "bad request")
@@ -127,6 +129,42 @@ func (s *Server) saveLogins(w http.ResponseWriter, r *http.Request, me *memberRe
 			s.st.Logins[l.Family] = n
 		}
 		changed = append(changed, known[l.Family])
+	}
+	if b.TypeLogins != nil {
+		old := map[string]TypeLogin{}
+		for _, l := range s.st.TypeLogins {
+			old[l.ID] = l
+		}
+		var list []TypeLogin
+		for _, l := range *b.TypeLogins {
+			l.Types, l.User = clean(l.Types, 200), clean(l.User, 64)
+			if l.Types == "" && l.User == "" {
+				continue
+			}
+			if l.Types == "" || l.User == "" {
+				fail(w, 400, "each login needs the device types and a user")
+				return
+			}
+			if len(l.Password) > 256 {
+				fail(w, 400, "the password is too long")
+				return
+			}
+			if o, ok := old[l.ID]; ok && l.Password == "" {
+				l.Password = o.Password
+			}
+			if l.ID == "" || old[l.ID].ID == "" {
+				l.ID = randToken(6)
+			}
+			if o := old[l.ID]; o != l {
+				changed = append(changed, l.Types)
+			}
+			delete(old, l.ID)
+			list = append(list, l)
+		}
+		for _, o := range old {
+			changed = append(changed, o.Types+" (removed)")
+		}
+		s.st.TypeLogins = list
 	}
 	if s.st.NoFactsOnAdd == b.FactsOnAdd {
 		s.st.NoFactsOnAdd = !b.FactsOnAdd

@@ -1,69 +1,77 @@
 package facts
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 )
 
-// Cloud is what a switch's ExtremeCloud IQ agent (iqagent) reports: the cloud server it is set to and
-// whether it is connected to it now.
+// Cloud is what a device's cloud connector (ExtremeCloud IQ agent, Aruba Central, …) reports: the cloud
+// server it is set to and whether it is connected now. The command and patterns come from the team
+// server's Cloud connector checks; nothing here knows a vendor.
 type Cloud struct {
-	// Server: the XIQ address (EXOS / Switch Engine) or Server Address (VOSS / Fabric Engine); "" none.
+	// Server: the first ( ) group of the server pattern; "" when it found none, or none is set
+	// (none, 0.0.0.0, - …).
 	Server string `json:"server,omitempty"`
-	// Connected: EXOS Status "CONNECTED TO XIQ", VOSS Agent Oper State "connected".
+	// Connected: the connected pattern matched (only with a server).
 	Connected bool `json:"connected"`
-	// Found: the output had the agent's fields (false: the command is not known or failed).
+	// Found: one of the patterns matched (false: the command is not known, or failed).
 	Found bool `json:"found"`
+	// ServerLine and ConnLine: the 0-based lines of the output the patterns matched (-1 none), to show them.
+	ServerLine int `json:"serverLine"`
+	ConnLine   int `json:"connLine"`
 }
 
-// CloudCommand shows the iqagent of a family ("" when the family has none).
-func CloudCommand(fam string) string {
-	switch fam {
-	case "exos":
-		return "show iqagent"
-	case "voss":
-		return "show application iqagent"
+// CloudPattern compiles a pattern of a check: lines are matched one by one (^ and $ are a line's start and
+// end) and case does not matter, unless the pattern starts with its own (?flags).
+func CloudPattern(p string) (*regexp.Regexp, error) {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return nil, nil
 	}
-	return ""
+	if !strings.HasPrefix(p, "(?") {
+		p = "(?mi)" + p
+	}
+	re, err := regexp.Compile(p)
+	if err != nil {
+		return nil, fmt.Errorf("the pattern %q: %w", p, err)
+	}
+	return re, nil
 }
 
-var (
-	exosXIQ    = regexp.MustCompile(`(?mi)^\s*XIQ Address\s+(\S+)`)
-	exosStatus = regexp.MustCompile(`(?mi)^\s*Status\s+(\S.*?)\s*$`)
-	vossServer = regexp.MustCompile(`(?mi)^\s*Server Address\s*:\s*(\S*)`)
-	vossOper   = regexp.MustCompile(`(?mi)^\s*Agent Oper State\s*:\s*(\S+)`)
-)
-
-// ParseCloud reads the output of CloudCommand(fam). EXOS / Switch Engine: XIQ Address, and Status
-// "CONNECTED TO XIQ" is connected (anything else is not); VOSS / Fabric Engine: Server Address, and
-// Agent Oper State "connected" is connected.
-func ParseCloud(fam, text string) Cloud {
-	var c Cloud
-	switch fam {
-	case "exos":
-		if m := exosXIQ.FindStringSubmatch(text); m != nil {
-			c.Found, c.Server = true, m[1]
+// ParseCloudWith reads a check's output: server is the pattern whose first ( ) group is the cloud server,
+// connected the pattern that is found when it is connected now.
+func ParseCloudWith(text, server, connected string) (Cloud, error) {
+	c := Cloud{ServerLine: -1, ConnLine: -1}
+	sre, err := CloudPattern(server)
+	if err != nil {
+		return c, err
+	}
+	cre, err := CloudPattern(connected)
+	if err != nil {
+		return c, err
+	}
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	line := func(at int) int { return strings.Count(text[:at], "\n") }
+	if sre != nil {
+		if m := sre.FindStringSubmatchIndex(text); m != nil {
+			c.Found, c.ServerLine = true, line(m[0])
+			if len(m) >= 4 && m[2] >= 0 {
+				c.Server = strings.TrimSpace(text[m[2]:m[3]])
+			}
 		}
-		if m := exosStatus.FindStringSubmatch(text); m != nil {
-			c.Found = true
-			st := strings.ToUpper(m[1])
-			c.Connected = strings.Contains(st, "CONNECTED TO XIQ") && !strings.Contains(st, "NOT CONNECTED") && !strings.Contains(st, "DISCONNECTED")
-		}
-	case "voss":
-		if m := vossServer.FindStringSubmatch(text); m != nil {
-			c.Found, c.Server = true, m[1]
-		}
-		if m := vossOper.FindStringSubmatch(text); m != nil {
-			c.Found = true
-			c.Connected = strings.EqualFold(m[1], "connected")
+	}
+	if cre != nil {
+		if m := cre.FindStringIndex(text); m != nil {
+			c.Found, c.Connected, c.ConnLine = true, true, line(m[0])
 		}
 	}
 	switch strings.ToLower(c.Server) {
-	case "none", "-", "n/a", "0.0.0.0", "::", "(none)", "not configured":
+	case "none", "-", "n/a", "0.0.0.0", "::", "(none)", "not configured", "\"\"":
 		c.Server = ""
 	}
 	if c.Server == "" {
 		c.Connected = false
 	}
-	return c
+	return c, nil
 }

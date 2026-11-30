@@ -60,12 +60,15 @@ type state struct {
 	Logins       map[string]Login  `json:"logins,omitempty"`
 	NoFactsOnAdd bool              `json:"noFactsOnAdd,omitempty"`
 	HostKeys     map[string]string `json:"hostKeys,omitempty"`
-	// The cloud status (cloud.go): environments by server address; NoCloudOnTake: not read when a member
-	// opens or reserves a device; CloudEvery: minutes between readings of all (0 = 60, -1 = never); CloudOnAdd.
-	CloudEnvs     []CloudEnv `json:"cloudEnvs,omitempty"`
-	NoCloudOnTake bool       `json:"noCloudOnTake,omitempty"`
-	CloudEvery    int        `json:"cloudEvery,omitempty"`
-	CloudOnAdd    bool       `json:"cloudOnAdd,omitempty"`
+	// The cloud status (cloud.go): the checks (CloudChecksSet false: DefaultCloudChecks); NoCloudOnTake: not
+	// read when a member opens or reserves a device; CloudEvery: minutes between readings of all (0 = 60,
+	// -1 = never); CloudOnAdd. TypeLogins: the server's logins for other device types.
+	CloudChecks    []CloudCheck `json:"cloudChecks,omitempty"`
+	CloudChecksSet bool         `json:"cloudChecksSet,omitempty"`
+	NoCloudOnTake  bool         `json:"noCloudOnTake,omitempty"`
+	CloudEvery     int          `json:"cloudEvery,omitempty"`
+	CloudOnAdd     bool         `json:"cloudOnAdd,omitempty"`
+	TypeLogins     []TypeLogin  `json:"typeLogins,omitempty"`
 }
 
 // Server is a team server. Its data (team.json, the certificate and key) is in Dir.

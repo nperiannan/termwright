@@ -228,8 +228,8 @@ export function sessionAddr(n: SessionNode): string {
         }
         @if (cloud(h.n); as c) {
           <div class="tsec"><div class="tsh"><span class="ccl" [class]="'ccl cl-' + c.cls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.7 9.1 4.5 4.5 0 0 1 17.5 18z" /></svg></span>Cloud
-            @if (c.name) { <span class="cenv" [class]="'cenv cl-' + c.cls">{{ c.name }}</span> }<span class="ctx">{{ c.text }}</span></div>
-            <div class="kv">@if (c.server) { <span>Server</span><b class="mono">{{ c.server }}</b> }<span>Read</span><b class="lt">{{ c.read }}</b>@if (c.err) { <span>Last try</span><b class="lt">{{ c.err }}</b> }</div></div>
+            <span class="cenv" [class]="'cenv cl-' + c.cls">{{ c.text }}</span></div>
+            <div class="kv">@if (c.server) { <span>Server</span><b class="mono">{{ c.server }}</b> }@if (c.last) { <span>Last connected</span><b class="lt">{{ c.last }}</b> }<span>Read</span><b class="lt">{{ c.read }}</b>@if (c.err) { <span>Last try</span><b class="lt">{{ c.err }}</b> }</div></div>
         }
       </div>
     }

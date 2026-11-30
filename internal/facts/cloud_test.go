@@ -1,11 +1,11 @@
 package facts
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
-const vossIQ = `************************************************************************************
-                Command Execution Time: Mon Nov 30 13:43:05 2026 UTC
-************************************************************************************
-================================================================================
+const vossIQ = `================================================================================
                                   IQAgent Info
 ================================================================================
 Agent Admin State       : false
@@ -14,54 +14,47 @@ Agent Oper State        : disconnected
 Server Address          : dl2r1.qa.xcloudiq.com
 Server Address Origin   : Configured
 Proxy Address           : 0.0.0.0
-Proxy TCP Port          : 0
-Proxy Username          : 
 Serial Number           : AR032207Q-40016
 `
 
 const exosIQ = `----------------------------------  --------------------------------------------
 State                               Enabled                                     
-Active VR                           VR-Mgmt                                     
-User VR                             VR-Mgmt                                     
 XIQ Address                         dl2r1.qa.xcloudiq.com                       
-Serial Number                       AR042205Q-40009                             
 ----------------------------------  --------------------------------------------
 Status                              CONNECTED TO XIQ                            
-Version                             1.9.45                                      
-Last Onboard Time                   09:08:42 11 27 2026 UTC                     
-----------------------------------  --------------------------------------------
 Last Health Status                  SUCCESS                                     
-Last Poll Status                    SUCCESS                                     
 `
 
-func TestParseCloud(t *testing.T) {
+// The patterns the team server starts with for EXOS / Switch Engine and VOSS / Fabric Engine.
+const (
+	exosServer, exosConn = `^\s*XIQ Address\s+(\S+)`, `^\s*Status\s+CONNECTED TO XIQ\s*$`
+	vossServer, vossConn = `^\s*Server Address\s*:\s*(\S*)`, `^\s*Agent Oper State\s*:\s*connected\s*$`
+)
+
+func TestParseCloudWith(t *testing.T) {
 	cases := []struct {
-		fam, text string
-		want      Cloud
+		text, srv, conn string
+		server          string
+		connected       bool
+		found           bool
 	}{
-		{"voss", vossIQ, Cloud{Server: "dl2r1.qa.xcloudiq.com", Connected: false, Found: true}},
-		{"voss", replace(vossIQ, ": disconnected", ": connected"), Cloud{Server: "dl2r1.qa.xcloudiq.com", Connected: true, Found: true}},
-		{"voss", replace(vossIQ, ": dl2r1.qa.xcloudiq.com", ": 0.0.0.0"), Cloud{Found: true}},
-		{"exos", exosIQ, Cloud{Server: "dl2r1.qa.xcloudiq.com", Connected: true, Found: true}},
-		{"exos", replace(exosIQ, "CONNECTED TO XIQ", "NOT CONNECTED TO XIQ"), Cloud{Server: "dl2r1.qa.xcloudiq.com", Found: true}},
-		{"exos", replace(exosIQ, "CONNECTED TO XIQ", "DISCOVERING"), Cloud{Server: "dl2r1.qa.xcloudiq.com", Found: true}},
-		{"exos", "% Invalid input detected at '^' marker.", Cloud{}},
+		{vossIQ, vossServer, vossConn, "dl2r1.qa.xcloudiq.com", false, true},
+		{strings.Replace(vossIQ, ": disconnected", ": connected", 1), vossServer, vossConn, "dl2r1.qa.xcloudiq.com", true, true},
+		{strings.Replace(vossIQ, ": dl2r1.qa.xcloudiq.com", ": 0.0.0.0", 1), vossServer, vossConn, "", false, true},
+		{exosIQ, exosServer, exosConn, "dl2r1.qa.xcloudiq.com", true, true},
+		{strings.Replace(exosIQ, "CONNECTED TO XIQ", "NOT CONNECTED TO XIQ", 1), exosServer, exosConn, "dl2r1.qa.xcloudiq.com", false, true},
+		{"% Invalid input detected at '^' marker.", exosServer, exosConn, "", false, false},
 	}
 	for i, c := range cases {
-		if got := ParseCloud(c.fam, c.text); got != c.want {
-			t.Errorf("%d %s: got %+v, want %+v", i, c.fam, got, c.want)
+		got, err := ParseCloudWith(c.text, c.srv, c.conn)
+		if err != nil || got.Server != c.server || got.Connected != c.connected || got.Found != c.found {
+			t.Errorf("%d: %+v %v", i, got, err)
 		}
 	}
-	if CloudCommand("exos") != "show iqagent" || CloudCommand("voss") != "show application iqagent" || CloudCommand("cisco") != "" {
-		t.Fatal("commands")
+	if c, _ := ParseCloudWith(exosIQ, exosServer, exosConn); c.ServerLine != 2 || c.ConnLine != 4 {
+		t.Errorf("lines %+v", c)
 	}
-}
-
-func replace(s, a, b string) string {
-	for i := 0; i+len(a) <= len(s); i++ {
-		if s[i:i+len(a)] == a {
-			return s[:i] + b + s[i+len(a):]
-		}
+	if _, err := ParseCloudWith("x", "(", ""); err == nil {
+		t.Error("a bad pattern must say so")
 	}
-	panic("not found: " + a)
 }
