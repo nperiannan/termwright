@@ -194,13 +194,14 @@ export class Overlays {
     this.closeSel();
     const r = el.getBoundingClientRect();
     this.selEl = el; el.classList.add('sel-open');
-    this.selMenu.set({ x: r.left, y: r.bottom + 4, w: r.width, rows, hi: el.selectedIndex });
+    this.selMenu.set({ x: r.left, y: r.bottom + 4, w: r.width + 24, rows, hi: el.selectedIndex });
     this.cdr.detectChanges();
     const m = document.querySelector<HTMLElement>('app-overlays .sel-menu');
     if (!m) return;
+    // a little wider than the box and centred under it; below it, or above it when there is no room below
     const h = m.offsetHeight, w = m.offsetWidth, pad = 8;
+    m.style.left = Math.round(Math.max(pad, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - pad))) + 'px';
     if (r.bottom + 4 + h > innerHeight - pad) m.style.top = (r.top - h - 4 >= pad ? r.top - h - 4 : Math.max(pad, innerHeight - h - pad)) + 'px';
-    if (r.left + w > innerWidth - pad) m.style.left = Math.max(pad, innerWidth - w - pad) + 'px';
     m.querySelector('.opt.on')?.scrollIntoView({ block: 'nearest' });
   }
   protected closeSel() {

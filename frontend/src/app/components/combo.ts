@@ -18,7 +18,7 @@ export interface ComboOption { value: string; label?: string; hint?: string; gro
       [placeholder]="placeholder()" spellcheck="false" autocomplete="off" role="combobox" [attr.aria-expanded]="open()" aria-autocomplete="list" [attr.aria-label]="label() || placeholder()" />
     <button type="button" class="chev" tabindex="-1" [attr.aria-label]="showList" (mousedown)="$event.preventDefault()" (click)="toggle()"><app-icon name="chevron-down" [size]="13" /></button>
     @if (open()) {
-      <div #list class="list" role="listbox" [style.left.px]="pos().x" [style.top.px]="pos().y" [style.width.px]="pos().w" (mousedown)="$event.preventDefault()">
+      <div #list class="list" role="listbox" [style.left.px]="pos().x" [style.top.px]="pos().y" [style.min-width.px]="pos().w" (mousedown)="$event.preventDefault()">
         @for (o of shown(); track o.value; let i = $index) {
           @if (o.group && o.group !== shown()[i - 1]?.group) { <div class="grp">{{ o.group }}</div> }
           <div class="opt" role="option" [class.on]="i === hi()" [attr.aria-selected]="o.value === value()" (mouseenter)="hi.set(i)" (click)="pick(o.value)">
@@ -35,7 +35,7 @@ export interface ComboOption { value: string; label?: string; hint?: string; gro
     input:hover { background-color: var(--sel-bg-hover); } input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background-color: var(--surface); }
     .chev { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; }
     .chev:hover { color: var(--text); background: var(--hover); }
-    .list { position: fixed; z-index: 1000; max-height: 260px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); padding: 5px; }
+    .list { position: fixed; z-index: 1000; width: max-content; max-width: min(560px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); padding: 5px; }
     .opt { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px 0 8px; border-radius: 6px; cursor: pointer; font-size: calc(12.5px * var(--ui-scale, 1)); }
     .opt.on { background: var(--hover); }
     .ck { width: 14px; flex: none; display: inline-flex; color: var(--accent); }
@@ -84,8 +84,12 @@ export class Combo {
     if (!this.open()) return;
     const r = this.host.nativeElement.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight || !r.width) { this.open.set(false); return; }
-    const below = innerHeight - r.bottom > 200;
-    const p = { x: r.left, y: below ? r.bottom + 4 : Math.max(8, r.top - 264), w: r.width }, o = this.pos();
+    // a little wider than the box and centred under it; every choice shown (no scroll bar unless the window is too
+    // small), below the box or, without room there, above it
+    const l = this.list()?.nativeElement, w = r.width + 24, lw = Math.max(w, l?.offsetWidth ?? w), lh = l?.offsetHeight ?? 0, pad = 8;
+    const x = Math.round(Math.max(pad, Math.min(r.left + r.width / 2 - lw / 2, innerWidth - lw - pad)));
+    const y = r.bottom + 4 + lh <= innerHeight - pad ? r.bottom + 4 : r.top - 4 - lh >= pad ? r.top - 4 - lh : Math.max(pad, innerHeight - lh - pad);
+    const p = { x, y: Math.round(y), w }, o = this.pos();
     if (p.x !== o.x || p.y !== o.y || p.w !== o.w) this.pos.set(p);
     requestAnimationFrame(this.follow);
   };
