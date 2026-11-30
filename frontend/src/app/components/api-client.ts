@@ -905,14 +905,15 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .npop .bad { color: var(--danger, #f87171); }
     .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
     /* The request's progress, in the gap between the request and the answer: a blue-violet streak with an arrow head while it waits, swept back right to left when it is cancelled. */
-    .pbar { position: absolute; left: 6px; right: 6px; height: 4px; margin-top: -3px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; clip-path: inset(-8px 0); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pb-c) 70%, transparent)); --pb-a: #3d6fb6; --pb-b: #7c6cf2; --pb-c: #c4b5ff; --pb-d: #fff; }
-    .pbar i { position: absolute; top: 0; bottom: 0; left: -35%; width: 35%; background: linear-gradient(90deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(0 42%, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 58%); animation: pbar .8s cubic-bezier(.45, 0, .25, 1) infinite; }
-    .pbar.back i { left: 100%; background: linear-gradient(270deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(100% 42%, 8px 0, 0 50%, 8px 100%, 100% 58%); animation: pbarBack .45s cubic-bezier(.5, 0, .75, 0) forwards; }
+    .pbar { position: absolute; left: 6px; right: 6px; height: 2px; margin-top: -2px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; clip-path: inset(-8px 0); filter: drop-shadow(0 0 2px color-mix(in srgb, var(--pb-c) 60%, transparent)); --pb-a: #3d6fb6; --pb-b: #7c6cf2; --pb-c: #c4b5ff; --pb-d: #fff; }
+    .pbar i { position: absolute; top: 0; bottom: 0; left: -35%; width: 35%; background: linear-gradient(90deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(0 35%, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 65%); animation: pbar .8s cubic-bezier(.45, 0, .25, 1) infinite; }
+    .pbar.back i { left: 100%; background: linear-gradient(270deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(100% 35%, 6px 0, 0 50%, 6px 100%, 100% 65%); animation: pbarBack .45s cubic-bezier(.5, 0, .75, 0) forwards; }
     :host-context(.light) .pbar { --pb-a: #2c5aa0; --pb-b: #6a4fe0; --pb-c: #8f78ff; --pb-d: #4b2fc4; }
     @keyframes pbar { 0% { left: -35%; } 100% { left: 100%; } }
     @keyframes pbarBack { 0% { left: 100%; } 100% { left: -35%; } }
     .sending { text-align: center; } .sending .rb { margin-top: 8px; }
-    .bar .split-btn .pri.stop { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); border-right: 0; min-width: 70px; }
+    .bar .split-btn .pri.stop { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); min-width: 96px; }
+    .bar .split-btn .pri.stop:hover { background: color-mix(in srgb, var(--danger) 18%, transparent) !important; border-color: var(--danger) !important; }
     textarea.out.curl { width: 100%; min-height: 220px; resize: vertical; background: transparent; color: inherit; border: 0; outline: 0; margin: 0; padding: 10px 14px; font: 12px/1.5 var(--mono); white-space: pre; box-sizing: border-box; }
     .lbar { height: 4px; background: var(--line); border-radius: 2px; margin: 8px 0; overflow: hidden; } .lbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
     .lst { display: flex; flex-wrap: wrap; gap: 4px 14px; } .sm { font-size: 11px; margin-top: 4px; }
@@ -1393,7 +1394,12 @@ export class ApiClient implements OnInit, OnDestroy {
 
   openReq(c: HCollection, r: HRequest) {
     const i = this.openTabs().findIndex((t, j) => { const d = j === this.active() ? this.draft() : t; return d.coll === c.id && d.id === r.id; });
-    if (i >= 0) { this.switchTab(i); return; }
+    if (i >= 0) {
+      this.switchTab(i);
+      // its tab has changes that are not saved: say so, with the way back to the saved request
+      if (this.draft().dirty) this.ui.toast(tr('{0} has changes that are not saved - the collection still has the saved request.', r.name || r.url), 'info', 8000, [{ label: tr('Revert to Saved'), run: () => this.revert() }]);
+      return;
+    }
     this.openDraft(mkDraft(withQuery(structuredClone(r)), c.id, r.id ?? ''));
     if (c.session && c.session !== this.path() && !this.path()) void this.choose(c.session);
     else void this.refreshVars();
@@ -1643,7 +1649,17 @@ export class ApiClient implements OnInit, OnDestroy {
     if (!r) return ev;
     return { preventDefault: () => ev.preventDefault(), stopPropagation: () => ev.stopPropagation(), clientX: r.left, clientY: r.bottom + 4 } as unknown as MouseEvent;
   }
-  moreMenu(ev: MouseEvent) { this.saveMenu(this.under(ev), [{ separator: true }, { label: 'Send and Download', icon: 'download', disabled: !this.draft().req.url.trim() || this.busy(), action: () => void this.send(true) }]); }
+  moreMenu(ev: MouseEvent) { this.saveMenu(this.under(ev), [{ label: 'Revert to Saved', icon: 'undo', disabled: !this.draft().dirty || !this.savedReq(), action: () => this.revert() }, { separator: true }, { label: 'Send and Download', icon: 'download', disabled: !this.draft().req.url.trim() || this.busy(), action: () => void this.send(true) }]); }
+  /** The request as it is saved in its collection (undefined: not in a collection). */
+  private savedReq(): HRequest | undefined { const d = this.draft(); return d.coll ? this.colls().find(c => c.id === d.coll)?.requests?.find(r => r.id === d.id) : undefined; }
+  /** Drops the changes of this tab: the request as it is saved in its collection. */
+  revert() {
+    const r = this.savedReq(), d = this.draft();
+    if (!r) return;
+    this.draft.set({ ...mkDraft(withQuery(structuredClone(r)), d.coll, d.id), key: d.key });
+    void this.refreshVars();
+    if (this.reqTab() === 'code') void this.loadCode();
+  }
   valuesMenu(ev: MouseEvent) {
     const set = (v: string) => { this.env.set(v); void this.loadToken(); void this.refreshVars(); };
     this.ui.showMenu(this.under(ev), [{ label: this.sessEnvName() + ' values (the session\'s own)', icon: !this.env() ? 'check' : '', action: () => set('') },

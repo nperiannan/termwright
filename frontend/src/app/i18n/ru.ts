@@ -4953,6 +4953,8 @@ const ru: Record<string, string> = {
   'Variables...': 'Переменные...',
   'Variables': 'Переменные',
   'Close Request': 'Закрыть запрос',
+  'Revert to Saved': 'Вернуть сохранённое',
+  '{0} has changes that are not saved - the collection still has the saved request.': 'В {0} есть несохранённые изменения - в коллекции остался сохранённый запрос.',
   '{0} has changes that are not saved. Close it anyway?': 'В {0} есть несохранённые изменения. Всё равно закрыть?',
   'Save Header Preset': 'Сохранить набор заголовков',
   'Saved the preset {0}': 'Набор {0} сохранён',
