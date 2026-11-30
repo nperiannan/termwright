@@ -4,6 +4,13 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- **Terminal, checked and fixed:**
+  - Fixed: after a dialog, a question or a menu closed, the keyboard was nowhere - what you typed next was lost until you clicked the terminal. The keyboard now goes back to the terminal (unless a field took it).
+  - Fixed: the terminal could stay narrow, with an empty strip beside it, after a panel was hidden and shown twice within ten seconds (the guard against a one-column flicker took it for one). The guard now only holds a size for a one-cell back-and-forth.
+  - One new window size per change: a panel that slides away (the Session Manager's auto-hide) or is hidden sent the device two or three sizes in a row, each making the shell or a full-screen program redraw; the terminal now waits until its box rests and sends one.
+  - Fixed: pasting with a line delay made the pasted tab the active one for the time of the paste and switched back at the end, pulling you back from a tab you had gone to. It pastes into its own tab now, and stops if that tab is closed, disconnected or locked meanwhile.
+  - Fixed: *Reconnect* gave up when the old connection was already gone; it connects again all the same.
+- **About**: the author is clear - a badge, the name in the text colour at 15px, and the repository as a GitHub button (was small grey text with a thin link).
 - **The API Client is now called Beacon.** The *API* menu is the **Beacon** menu (window and native menu bar), its tabs are named *Beacon* / *Beacon: session*, a session's right-click says *Open in Beacon*, and the README, the guides and the screenshot follow. API sessions, collections, environments and files keep their names and places; nothing has to be changed.
 - Fixed: Beacon, **Save said "saved" when it was not**. A save that failed (the error was shown) still cleared the *not saved* mark, so the changes were lost with the tab; and the mark was cleared on whichever tab was open when the save ended. Now only a stored request is marked saved, on its own tab; a request that was deleted from its collection meanwhile is put back instead of being dropped silently.
 - Beacon: closing a Beacon tab with requests that have changes that are not saved asks first and lists them (*Close Without Saving* / Cancel). Closing it also stops the requests that still wait.

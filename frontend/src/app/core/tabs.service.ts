@@ -944,7 +944,7 @@ export class Tabs {
       return;
     }
     this.patch(id, { step: '' });
-    if (t.state === 'connected' || t.state === 'connecting') await this.backend.disconnectTab(id);
+    if (t.state === 'connected' || t.state === 'connecting') await this.backend.disconnectTab(id).catch(() => {}); // already gone: connect again all the same
     await this.backend.refreshTabSession(id).catch(() => {});
     this.handles.get(id)?.term.write('\r\n');
     this.start(id);
@@ -1045,16 +1045,16 @@ export class Tabs {
     if (list.length > 1 && !(await this.confirmProduction(list, `Send to ${list.length} tabs?\n\n${data.replace(/\r/g, '\n').trim().slice(0, 400)}`))) return;
     const targets = list.map(t => t.id);
     const delay = this.ui.settings()?.pasteLineDelayMs ?? 0;
-    for (const id of targets.filter(Boolean)) {
-      if (delay > 0 && data.includes('\r')) {
-        const parts = data.split(/(?<=\r)/);
-        for (const p of parts) {
-          await this.backend.sendInput(id, p);
-          await new Promise(r => setTimeout(r, delay));
-        }
-      } else {
-        await this.backend.sendInput(id, data);
-      }
+    for (const id of targets.filter(Boolean)) await this.sendLines(id, data, delay);
+  }
+  /** Sends text to one tab; with a line delay, line by line. Stops when the tab is closed, disconnected or locked meanwhile. */
+  private async sendLines(id: string, data: string, delay: number) {
+    if (!(delay > 0 && data.includes('\r'))) { await this.backend.sendInput(id, data); return; }
+    for (const p of data.split(/(?<=\r)/)) {
+      const t = this.get(id);
+      if (!t || t.state !== 'connected' || t.locked) return;
+      await this.backend.sendInput(id, p);
+      await new Promise(r => setTimeout(r, delay));
     }
   }
 
@@ -1083,10 +1083,9 @@ export class Tabs {
     }
     const delay = this.ui.settings()?.pasteLineDelayMs ?? 0;
     if (delay > 0 && /\r|\n/.test(text)) {
-      const prev = this.activeId();
-      this.activeId.set(id);
-      await this.send(text.replace(/\r?\n/g, '\r'), 'active', true);
-      this.activeId.set(prev);
+      // to this tab itself (it used to make it the active tab for the time of the paste and switch back at the end,
+      // which pulled you back from a tab you had gone to meanwhile)
+      if (tv && tv.state === 'connected' && !tv.locked) await this.sendLines(id, text.replace(/\r?\n/g, '\r'), delay).catch(e => this.ui.error(e));
     } else {
       h.term.paste(text);
     }

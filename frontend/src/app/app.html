@@ -61,7 +61,7 @@
   @if (settings()?.showSessionManager) {
     <aside class="tree" [class.folded]="treeFolded()" [class.dragging]="treeDrag()" [style.width.px]="treeFolded() ? 0 : treeWidth()" [style.--tw.px]="treeWidth()" [attr.inert]="treeFolded() ? '' : null"><app-session-tree /></aside>
     @if (treeFolded()) {
-      <button type="button" class="tree-rail" title="Show the Session Manager" (click)="treePeek.set(true); treeActive()">
+      <button type="button" class="tree-rail fold" title="Show the Session Manager" (click)="treePeek.set(true); treeActive()">
         <app-icon name="tree" /><span>Sessions</span></button>
     } @else {
       <div class="vsplit" (mousedown)="startDrag($event, 'tree')"></div>

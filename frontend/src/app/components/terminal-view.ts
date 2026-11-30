@@ -652,7 +652,7 @@ export class TerminalView implements AfterViewInit, OnDestroy {
       const key = [sess.fontFamily, sess.fontSize, sess.colorScheme, sess.keywordSet, this.ui.lightUi()].join('\u0001');
       if (s === this.styledWith && key === this.styleKey) return;
       this.styledWith = s; this.styleKey = key;
-      t.options.fontFamily = sess.fontFamily || s.fontFamily;
+      t.options.fontFamily = sess.fontFamily || s.fontFamily || 'monospace';
       t.options.fontSize = sess.fontSize > 0 ? sess.fontSize + (s.fontSize - BASE_FONT) : s.fontSize;
       t.options.lineHeight = s.lineHeight && s.lineHeight >= 1 ? s.lineHeight : 1;
       t.options.cursorStyle = s.cursorStyle;
@@ -986,7 +986,9 @@ export class TerminalView implements AfterViewInit, OnDestroy {
   private scheduleFit(force = false) {
     clearTimeout(this.fitTimer);
     this.fitForce ||= force;
-    this.fitTimer = setTimeout(() => { const f = this.fitForce; this.fitForce = false; this.doFit(f); }, 30);
+    // a box that is still changing (a panel sliding away, the window being dragged) is fitted once it rests: the
+    // device gets one new size instead of several, each of which makes its shell or full-screen program redraw
+    this.fitTimer = setTimeout(() => { const f = this.fitForce; this.fitForce = false; this.doFit(f); }, this.fitForce ? 30 : 90);
   }
   private fitForce = false;
   private styledWith?: object;
@@ -1026,7 +1028,10 @@ export class TerminalView implements AfterViewInit, OnDestroy {
       this.pinned = undefined;
       this.fits = [...this.fits.filter(f => now - f.at < 10000), { size, cols, rows, at: now }].slice(-6);
       const [x, y, z] = this.fits.slice(-3);
-      if (z && x.size === z.size && y.size !== x.size) { // A → B → A: it is flipping
+      // A → B → A by one cell: the terminal and the layout push each other. A bigger change back and forth is the
+      // person (the Session Manager hidden and shown again, its auto-hide): followed, or the terminal stayed at the
+      // smaller size with an empty strip beside it until the next change of the window.
+      if (z && x.size === z.size && y.size !== x.size && Math.abs(x.cols - y.cols) <= 1 && Math.abs(x.rows - y.rows) <= 1) {
         this.pinned = { a: x.size, b: y.size, cols: Math.min(x.cols, y.cols), rows: Math.min(x.rows, y.rows), until: now + 10000 };
         cols = this.pinned.cols; rows = this.pinned.rows;
       }
@@ -1108,7 +1113,8 @@ export class TerminalView implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    cancelAnimationFrame(this.hlFrame);
+    cancelAnimationFrame(this.hlFrame); cancelAnimationFrame(this.caretRaf);
+    clearTimeout(this.fitTimer);
     this.unsub.forEach(u => u());
     this.ro?.disconnect();
     this.tabs.handles.delete(this.tab().id);

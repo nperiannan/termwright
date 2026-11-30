@@ -31,8 +31,10 @@
   border: 0; border-right: 1px solid var(--border); border-radius: 0; background: var(--panel, var(--bg)); color: var(--muted); cursor: pointer; height: auto;
   span { writing-mode: vertical-rl; font-size: calc(11px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
   &:hover { color: var(--text); background: var(--hover); }
-  overflow: hidden; animation: railin .45s cubic-bezier(.4, 0, .2, 1) both; }
-@keyframes railin { from { width: 0; opacity: 0; } }
+  overflow: hidden; }
+/* the strip of a Session Manager that folded away grows in while it folds (one that was hidden is there at once) */
+.tree-rail.fold { animation: railin .45s cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes railin { from { width: 0; padding-left: 0; padding-right: 0; opacity: 0; } }
 .vsplit { width: 4px; cursor: col-resize; margin-left: -2px; z-index: 2; &:hover { background: var(--accent); } }
 .hsplit { height: 4px; cursor: row-resize; margin-bottom: -2px; z-index: 2; &:hover { background: var(--accent); } }
 .work { flex: 1; display: flex; flex-direction: column; min-width: 0; }

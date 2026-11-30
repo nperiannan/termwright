@@ -145,6 +145,23 @@ export class App implements OnInit {
   /** Turned on: the 10 s start now; turned off: shown again (only when the switch itself changes, not on other settings). */
   private readonly treeIdleSetting = effect(() => { this.autoIdle(); untracked(() => this.treeActive()); });
   private readonly treePeekReset = effect(() => { if (!this.wideTab()) this.treePeek.set(false); });
+  // ---- the keyboard goes back to the terminal when a dialog, a question or a menu closes (it stayed nowhere: what
+  // you typed next was lost until you clicked the terminal) - unless something else took it meanwhile (a field) ----
+  private hadOverlay = false;
+  private readonly focusBack = effect(() => {
+    const open = !!this.ui.dialog() || !!this.ui.confirmReq() || !!this.ui.choiceReq() || !!this.ui.inputReq() || !!this.ui.envPickReq() || !!this.ui.menu();
+    untracked(() => {
+      if (open) { this.hadOverlay = true; return; }
+      if (!this.hadOverlay) return;
+      this.hadOverlay = false;
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (a && a !== document.body && !a.closest('.modal, .ctx-menu, .modal-backdrop')) return;
+        const t = this.tabs.active();
+        if (t?.kind === 'terminal' && !this.ui.dialog() && !this.ui.menu()) this.tabs.handles.get(t.id)?.term.focus();
+      }, 40);
+    });
+  });
   readonly cmdHeight = signal(this.loadNum('termwright.cmdHeight', 110));
   readonly findOpen = signal(false);
   findText = '';

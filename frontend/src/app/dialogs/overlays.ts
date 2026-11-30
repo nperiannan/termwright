@@ -410,7 +410,8 @@ export class Overlays {
         </div>
       }
       <div class="modal-foot">@if (ui.dialog() !== 'about') { <span class="hint">Add your own keys in Settings → Key Map</span> } @else {
-        <span class="credit">Created by <b>Natarajan Periannan</b> · <a class="mono" (click)="backend.openURL(repo)">{{ repo.replace('https://', '') }}</a></span> }<span class="spacer"></span><button class="primary" (click)="ui.close()">Close</button></div>
+        <span class="credit"><span class="av" aria-hidden="true" translate="no">NP</span><span class="who"><small>Created by</small><b translate="no">Natarajan Periannan</b></span>
+          <a class="gh" role="link" tabindex="0" [title]="repo" (click)="backend.openURL(repo)" (keydown.enter)="backend.openURL(repo)"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span class="mono" translate="no">{{ repo.replace('https://github.com/', '') }}</span></a></span> }<span class="spacer"></span><button class="primary" (click)="ui.close()">Close</button></div>
     </div>
   </div>`,
   imports: [Icon],
@@ -419,7 +420,17 @@ export class Overlays {
       .about-head { margin-top: 4px; }
       .modal.about-w { width: 760px; }
       /* who made it, beside Close: brighter than a hint, the name in full */
-      .credit { font-size: calc(12.5px * var(--ui-scale, 1)); color: color-mix(in srgb, var(--text) 78%, transparent); b { color: var(--text); font-weight: 600; } a { color: var(--accent); cursor: pointer; } }
+      /* the author, clearly: a badge, the name in the text colour at 15px, and the repository as a button */
+      .credit { display: inline-flex; align-items: center; gap: 12px; min-width: 0;
+        .av { flex: none; width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: calc(13px * var(--ui-scale, 1)); letter-spacing: .02em; color: #fff; background: linear-gradient(135deg, #3d6fb6, #7c6cf2); }
+        .who { display: flex; flex-direction: column; line-height: 1.25; min-width: 0;
+          small { color: var(--muted); font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: .07em; }
+          b { color: var(--text); font-size: calc(15px * var(--ui-scale, 1)); font-weight: 600; white-space: nowrap; } }
+        .gh { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; margin-left: 4px; border-radius: 7px; white-space: nowrap; cursor: pointer; color: var(--text); font-weight: 600;
+          border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--primary) 14%, transparent);
+          .mono { font-size: calc(12px * var(--ui-scale, 1)); }
+          &:hover { background: color-mix(in srgb, var(--primary) 24%, transparent); border-color: var(--accent); }
+          &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } } }
       .tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 4px 0 14px; }
       .tile { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 9px 11px; background: var(--surface-2); display: flex; flex-direction: column; gap: 2px;
         b { font-size: calc(12.5px * var(--ui-scale, 1)); } span { color: var(--muted); font-size: calc(11.5px * var(--ui-scale, 1)); line-height: 1.4; } }
