@@ -322,7 +322,7 @@ const FAV_KEY = 'tw.snmp.favourites';
     .sm input { width: 58px; margin-left: 4px; }
     .op select { margin-left: 6px; }
     label { color: var(--muted); display: inline-flex; align-items: center; }
-    button.pri { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.pri { background: var(--primary); color: #fff; border-color: var(--primary); }
     .main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 10px; }
     .left { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); display: flex; flex-direction: column; min-height: 0; }

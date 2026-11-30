@@ -110,7 +110,7 @@ type AddKind = 'contains' | 'notContains' | 'matches' | 'field' | 'json' | 'oid'
     .chip.var { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); } .chip button { border: 0; background: none; color: inherit; padding: 0 3px; cursor: pointer; }
     .lnk { border: 0; background: none; color: var(--accent); padding: 0; cursor: pointer; font-size: 12px; align-self: flex-start; }
     .add { display: flex; flex-direction: column; gap: 5px; } .add .row { justify-content: flex-end; }
-    .pri { background: var(--accent); color: #fff; border-color: transparent; } .empty { padding: 24px 0; text-align: center; }
+    .pri { background: var(--primary); color: #fff; border-color: transparent; } .empty { padding: 24px 0; text-align: center; }
     .phases { display: flex; gap: 2px; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 7px; padding: 2px; } .phases button { flex: 1; border: 0; background: none; color: var(--text); padding: 4px 6px; border-radius: 5px; cursor: pointer; } .phases button.on { background: color-mix(in srgb, var(--accent) 28%, transparent); } .phases .n { color: var(--muted); font-size: 11px; }
     .ph { font-size: 11px; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; margin-top: 2px; } .st.cl { border-color: color-mix(in srgb, var(--warn, #e0a030) 45%, var(--border)); } .st.su { border-style: dashed; }
     .sug { font-size: 11.5px; padding: 1px 7px; border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 10px; background: none; color: var(--accent); cursor: pointer; }

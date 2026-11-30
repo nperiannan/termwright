@@ -1031,7 +1031,7 @@ const ru: Record<string, string> = {
   'Update Server…': 'Обновить сервер…',
   'The team server runs {0}, older than this Termwright. Its owner can update it from Termwright.': 'Сервер группы работает на версии {0} - она старше этого Termwright. Владелец группы может обновить его из Termwright.',
   'The team server runs {0}, newer than this Termwright - update Termwright (Help → Check for Updates).': 'Сервер группы работает на версии {0} - она новее этого Termwright. Обновите Termwright (Справка → Проверить обновления).',
-  'Open Admin Page': 'Открыть страницу администрирования',
+  'Open Admin Page': 'Открыть страницу администрирования', 'Admin Page': 'Администрирование',
   'Members…': 'Участники…',
   'Who is in the team, their roles and the invite': 'Кто в группе, их роли и приглашение',
   'No member yet - send the invite.': 'Участников пока нет - отправьте приглашение.',

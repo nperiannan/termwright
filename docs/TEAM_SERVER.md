@@ -64,7 +64,7 @@ Pushed by an owner or co-owner, devices are added at once. Pushed by a member, t
 
 ## The admin page
 
-Owners and co-owners manage the team in the browser: **Options → Teams… → Open Admin Page**. Termwright signs you in with a link that works once, for two minutes; the page then keeps you signed in for eight hours on that browser. There are no passwords on the server, and members cannot open it. The certificate is the team server's own, so the browser asks once whether to trust it.
+Owners and co-owners manage the team in the browser: **Options → Teams… → Admin Page**. Termwright signs you in with a link that works once, for two minutes; the page then keeps you signed in for eight hours on that browser. There are no passwords on the server, and members cannot open it. The certificate is the team server's own, so the browser asks once whether to trust it.
 
 The page follows the system's light or dark theme, or the one you pick at the top right; the period (7, 30, 90 days or a year) applies to all figures.
 

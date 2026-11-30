@@ -315,7 +315,7 @@ function spans(t: string): Span[] {
     .cb { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin: 6px 0 10px; background: var(--bg); }
     .cbh { display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: calc(11px * var(--ui-scale, 1)); color: var(--muted); }
     .cbh .b, .sib .b { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; height: 24px; border-radius: 6px; font-size: calc(11.5px * var(--ui-scale, 1)); }
-    .cbh .b.p, .sib .b.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .cbh .b.p, .sib .b.p { background: var(--primary); border-color: var(--primary); color: #fff; }
     pre { margin: 0; padding: 8px 10px; font-family: var(--mono); font-size: calc(12px * var(--ui-scale, 1)); line-height: 1.5; white-space: pre; overflow: auto; max-height: 340px; user-select: text; }
     .img { max-width: 240px; max-height: 160px; border-radius: 8px; border: 1px solid var(--line); display: block; margin-bottom: 6px; }
     .step { margin-left: 29px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); font-size: calc(12px * var(--ui-scale, 1)); overflow: hidden; }
@@ -411,7 +411,7 @@ function spans(t: string): Span[] {
       i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); } small { color: var(--muted); font-weight: 400; } }
     .dv.err i { background: var(--warn); } .dv.ask i { background: var(--warn); } .dv.running i { background: var(--accent); animation: blink 1.2s infinite; }
     .step.failed .si { color: var(--warn); }
-    .send { width: 28px; height: 28px; padding: 0; border-radius: 7px; background: var(--accent); border-color: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+    .send { width: 28px; height: 28px; padding: 0; border-radius: 7px; background: var(--primary); border-color: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
     .send:disabled { opacity: 1; background: none; border-color: transparent; color: var(--faint); } .send.stop { background: var(--danger); border-color: var(--danger); } .sq { width: 10px; height: 10px; border-radius: 2px; background: #fff; }
     .warn { display: flex; gap: 6px; align-items: center; font-size: calc(11.5px * var(--ui-scale, 1)); color: var(--warn); padding: 7px 2px 0; select { width: auto; height: auto; padding: 0 4px; font-size: inherit; } }
     .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }

@@ -181,7 +181,7 @@ interface FileKind { label: string; title: string; filters: FileFilter[]; folder
       b { position: absolute; left: 36%; top: 22px; width: 40%; height: 4px; border-radius: 2px; box-shadow: 0 9px 0, 0 18px 0; } }
     .pv.light { i:nth-child(1) { background: #fff; } i:nth-child(2) { background: #f3f4f7; } i:nth-child(3) { background: #fbfbfc; } b { background: #2f9e5b; color: #c6cbd3; } }
     .pv.dark { i:nth-child(1) { background: #222327; } i:nth-child(2) { background: #26272b; } i:nth-child(3) { background: #1b1c1f; } b { background: #43c46b; color: #4a4c54; } }
-    .pv.system { background: linear-gradient(135deg, #fbfbfc 50%, #1b1c1f 50%); i { display: none; } b { background: #4f9cf7; color: #8b8e96; } }
+    .pv.system { background: linear-gradient(135deg, #fbfbfc 50%, #1b1c1f 50%); i { display: none; } b { background: #5f8bcc; color: #8b8e96; } }
     .seg { display: flex; gap: 6px;
       button { flex: 1; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.1;
         border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2);
@@ -197,11 +197,11 @@ interface FileKind { label: string; title: string; filters: FileFilter[]; folder
     /* small samples of the start page buttons */
     .seg.qbs button { height: 70px; gap: 6px; }
     .qb { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 7px; color: var(--text);
-      i { width: 7px; height: 7px; border-radius: 50%; background: #5aa9ff; } }
+      i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); } }
     .qb.slab { background: linear-gradient(180deg, var(--surface), var(--surface-2)); border: 1px solid var(--line); box-shadow: 0 2px 0 var(--border), 0 4px 8px -4px rgba(0, 0, 0, .5); }
     .qb.keycap { flex-direction: column; align-items: flex-start; gap: 3px; padding: 4px 9px 6px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--surface-2), var(--surface)); box-shadow: 0 3px 0 var(--border); }
     .qb.glow { flex-direction: column; gap: 3px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
-      i { width: 12px; height: 12px; box-shadow: 0 0 8px #5aa9ff; } }
+      i { width: 12px; height: 12px; box-shadow: 0 0 8px var(--accent); } }
     .found { display: flex; flex-direction: column; gap: 6px; }
     .src { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2);
       .app { font-weight: 600; } .path { color: var(--muted); font-size: calc(12px * var(--ui-scale, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

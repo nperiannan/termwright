@@ -158,7 +158,7 @@ const MAX_ROWS = 20000;
     .sp { flex: 1; } .mut { color: var(--muted); font-size: 12px; } .mono { font-family: var(--mono); font-size: 12px; } .bad { color: var(--danger); }
     .chip { border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
     .chip.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); } .chip.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
-    button.pri { background: var(--accent); color: #fff; border-color: var(--accent); } button.on { border-color: var(--accent); color: var(--accent); }
+    button.pri { background: var(--primary); color: #fff; border-color: var(--primary); } button.on { border-color: var(--accent); color: var(--accent); }
     .sevs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
     @media (max-width: 900px) { .sevs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     .sv { --c: var(--faint); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; height: auto !important; padding: 8px 12px !important;

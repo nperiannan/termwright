@@ -159,7 +159,7 @@ const PAGE_NAMES: Record<Page, string> = { general: 'General', folders: 'Files &
                 <div class="ui-sample" [style.font-family]="fontStack(s.uiFont)" [style.font-size.px]="s.uiFontSize || 13">
                   Session Manager · Quick Connect · core-sw1 10.10.0.1 · 0123456789<br /><span class="hint">Applies to menus, dialogs and the Session Manager; the terminal font is under Terminal &amp; Appearance.</span></div>
                 <label>Accent color</label>
-                <div class="row"><input type="color" name="acc" class="swatch" [ngModel]="s.accentColor || '#4f9cf7'" (ngModelChange)="s.accentColor = $event" />
+                <div class="row"><input type="color" name="acc" class="swatch" [ngModel]="s.accentColor || '#5f8bcc'" (ngModelChange)="s.accentColor = $event" />
                   <button type="button" (click)="s.accentColor = ''">Default</button></div>
                 <h4 class="gsec">Behaviour</h4>
                 <label class="cl">Behavior</label>

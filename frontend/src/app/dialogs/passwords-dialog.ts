@@ -35,7 +35,7 @@ type Page = 'credentials' | 'keys' | 'managers' | 'master' | 'vault';
           @if (ui.locked()) {
             <div class="locked">Saved passwords are locked.
               <input type="password" [(ngModel)]="unlockPw" placeholder="Master password" (keydown.enter)="unlock()" appAutofocus />
-              <button type="button" class="primary" (click)="unlock()">Unlock</button></div>
+              <button type="button" class="primary main" (click)="unlock()">Unlock</button></div>
           }
           @switch (page()) {
             @case ('credentials') {

@@ -53,7 +53,7 @@ import { Snippet, fillSnippet, snippetTypes, snippetVars } from '../core/models'
       .cw-bar { gap: 10px; padding: 6px 10px; .title { text-transform: none; letter-spacing: 0; color: var(--text); font-size: calc(12.5px * var(--ui-scale, 1)); }
         .tg { flex: none; button { flex: none; white-space: nowrap; height: 22px; font-size: calc(11.5px * var(--ui-scale, 1)); padding: 0 9px; } }
         .pick { height: 24px; border-radius: var(--r); }
-        .send { height: 24px; background: var(--accent); border-color: var(--accent); color: #fff; border-radius: var(--r); padding: 0 12px; font-weight: 600;
+        .send { height: 24px; background: var(--primary); border-color: var(--primary); color: #fff; border-radius: var(--r); padding: 0 12px; font-weight: 600;
           &:disabled { opacity: .5; } } }
       textarea { border-top-color: var(--line); padding: 8px 12px; background: var(--surface-2, var(--input-bg)); }
       .sugg { background: var(--surface); border-color: var(--line); border-radius: var(--r-lg); padding: 4px; .si { border-radius: var(--r-sm); padding: 4px 10px; } .si.on, .si:hover { background: var(--accent-soft); } } }

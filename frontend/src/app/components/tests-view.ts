@@ -1044,7 +1044,7 @@ function recInto(acts: TestWebAction[], a: TestWebAction): boolean {
     .tv { display: grid; grid-template-columns: 64px 360px minmax(0, 1fr); height: 100%; min-height: 0; position: relative; }
     button { font: inherit; } .sp { flex: 1; } .grow { flex: 1; } .grow2 { flex: 2; } .mut { color: var(--muted); font-size: 12px; } .ok { color: var(--ok, #3fbf75); } .bad { color: var(--danger, #ef6161); } .warn { color: var(--warn, #e0a030); }
     .row { display: flex; align-items: center; gap: 6px; } .r { text-align: right; } .fl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pri { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; } .pri:hover:not(:disabled) { filter: brightness(1.1); } .pri:disabled { opacity: .55; }
+    .pri { background: var(--primary) !important; color: #fff !important; border-color: transparent !important; } .pri:hover:not(:disabled) { filter: brightness(1.1); } .pri:disabled { opacity: .55; }
     .drawer .row button:not(.pri):not(.go) { background: var(--surface, var(--panel)) !important; color: var(--text) !important; border: 1px solid var(--border) !important; } .drawer .row button:not(.pri):not(.go):hover { background: var(--hover) !important; } .ghost { background: none; border-color: transparent; color: var(--muted); }
     .lnk { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0 4px; }
     .rail { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 6px; background: var(--chrome); border-right: 1px solid var(--border); }
@@ -1177,7 +1177,7 @@ function recInto(acts: TestWebAction[], a: TestWebAction): boolean {
     .fpick .fi { width: 14px; height: 11px; border-radius: 2px; background: var(--folder, #d9b45a); flex: none; } .fpick .ell { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .segs { display: flex; align-items: center; gap: 6px; } .segs .mut { width: 80px; } .segs button { height: 28px; padding: 0 12px; } .segs button.on { background: var(--accent-soft) !important; border-color: var(--accent) !important; color: var(--text) !important; }
     .sbtn { height: 28px; padding: 0 10px; font-size: 12.5px; }
-    .savb { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; } .savb:hover { filter: brightness(1.1); }
+    .savb { background: var(--primary) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; } .savb:hover { filter: brightness(1.1); }
     .selbar > * { white-space: nowrap; } .selbar { display: flex; align-items: center; gap: 8px; margin: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border); background: color-mix(in srgb, var(--text) 4%, transparent); }
     .selbar.col { flex-direction: column; align-items: stretch; } .selbar .full { justify-content: center; width: 100%; } .selbar b { font-weight: 600; font-size: 12.5px; }
     .main { position: relative; background: var(--bg); display: flex; flex-direction: column; min-width: 0; min-height: 0; }

@@ -662,7 +662,7 @@ export class TerminalView implements AfterViewInit, OnDestroy {
       const theme = terminalTheme(this.tab().session.colorScheme, s, this.ui.lightUi());
       // modern layout with the automatic scheme: the cursor takes the accent colour
       if (!sess.colorScheme && (s.terminalScheme || 'Auto') === 'Auto') {
-        theme.cursor = s.accentColor || (this.ui.lightUi() ? '#1f6fd6' : '#4f9cf7');
+        theme.cursor = s.accentColor || (this.ui.lightUi() ? '#2c5aa0' : '#5f8bcc');
         theme.cursorAccent = String(theme.background);
       }
       t.options.theme = theme;

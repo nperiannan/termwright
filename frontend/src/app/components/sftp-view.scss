@@ -25,7 +25,7 @@
     button { width: 52px; height: 26px; font-size: calc(11px * var(--ui-scale, 1)); font-weight: 600; border-radius: 0; }
     button:first-of-type { border-radius: 5px 5px 0 0; }
     button:last-of-type { border-radius: 0 0 5px 5px; border-top: none; }
-    button.on { background: var(--accent); border-color: var(--accent); color: #fff; } } }
+    button.on { background: var(--primary); border-color: var(--primary); color: #fff; } } }
 .queue { max-height: 170px; overflow: auto; border-top: 1px solid var(--border); background: var(--panel); padding: 4px 8px;
   .clear { margin: 4px 0; height: 22px; font-size: calc(11px * var(--ui-scale, 1)); } }
 .xfer { display: grid; grid-template-columns: 44px minmax(0, 1fr) 160px 170px 90px 24px; gap: 8px; align-items: center; height: 24px; font-size: calc(12px * var(--ui-scale, 1)); .dir { white-space: nowrap; }

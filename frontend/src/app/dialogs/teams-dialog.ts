@@ -45,10 +45,10 @@ const ROLE: Record<string, string> = { owner: 'Owner', 'co-owner': 'Co-owner', m
             <div class="tm">
               <div class="th"><b>{{ t.name }}</b><span class="pill" [class.own]="t.role !== 'member'">{{ role(t.role) }}</span><span class="sp"></span>
                 @if (t.role !== 'member' && t.reachable) {
-                  <button type="button" class="primary" (click)="$event.stopPropagation(); openAdmin(t)" title="Inventory, approvals, scans and members - in your browser, signed in">Open Admin Page</button>
+                  <button type="button" class="ic" (click)="$event.stopPropagation(); openAdmin(t)" title="Inventory, approvals, scans and members - opens in your browser, signed in"><app-icon name="globe" [size]="14" />Admin Page</button>
                 }
-                @if (t.reachable) { <button type="button" (click)="$event.stopPropagation(); toMembers(t)" title="Who is in the team, their roles and the invite">Members…</button> }
-                <button type="button" (click)="$event.stopPropagation(); leave(t)">{{ t.role === 'owner' ? 'Leave…' : 'Leave' }}</button></div>
+                @if (t.reachable) { <button type="button" class="ic" (click)="$event.stopPropagation(); toMembers(t)" title="Who is in the team, their roles and the invite"><app-icon name="sessions" [size]="14" />Members…</button> }
+                <button type="button" class="quiet" (click)="$event.stopPropagation(); leave(t)">{{ t.role === 'owner' ? 'Leave…' : 'Leave' }}</button></div>
               <div class="mono muted">{{ t.address }}@if (t.reachable) { · {{ t.members }} member{{ t.members === 1 ? '' : 's' }} · {{ t.online }} online · server {{ t.version || '?' }} }</div>
               @if (t.error) { <div class="err">{{ t.error }}</div> }
               @if (t.signIn) { <div class="upd"><app-icon name="key" [size]="13" /><span>Your team uses single sign-on.</span><a (click)="$event.stopPropagation(); signInAgain(t)">{{ ssoBusy() ? 'Waiting for the browser…' : 'Sign In Again…' }}</a></div> }
@@ -74,10 +74,10 @@ const ROLE: Record<string, string> = { owner: 'Owner', 'co-owner': 'Co-owner', m
           <span class="mono muted">{{ ident().user }}&#64;{{ ident().machine }}</span></div>
       </div>
       <div class="modal-foot">
-        <button type="button" (click)="toJoin()">Join a Team…</button>
-        <button type="button" (click)="toSetup()">Set Up a Team Server…</button>
+        <button type="button" class="ic" (click)="toJoin()"><app-icon name="plus" [size]="14" />Join a Team…</button>
+        <button type="button" class="ic" (click)="toSetup()"><app-icon name="server" [size]="14" />Set Up a Team Server…</button>
         <span class="spacer"></span>
-        <button type="button" (click)="close()">Close</button>
+        <button type="button" class="quiet" (click)="close()">Close</button>
         <button type="button" class="primary" (click)="save()" title="Saves the name your teams see">Save</button>
       </div>
       }
@@ -258,13 +258,15 @@ const ROLE: Record<string, string> = { owner: 'Owner', 'co-owner': 'Co-owner', m
     .muted { color: var(--muted); } .small { display: block; margin-top: 5px; font-size: calc(12px * var(--ui-scale, 1)); }
     .empty { padding: 14px; border: 1px dashed var(--border); border-radius: 10px; line-height: 1.55; color: var(--muted); b { color: var(--text); } }
     .team { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; cursor: pointer; }
-    .team.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+    .team.sel { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); background: color-mix(in srgb, var(--primary) 5%, transparent); }
+    button.ic { display: inline-flex; align-items: center; gap: 6px; app-icon { color: var(--muted); } }
+    button.quiet { background: transparent; border-color: transparent; color: var(--muted); &:hover:not(:disabled) { color: var(--text); background: var(--hover); } }
     .tm { flex: 1; min-width: 0; .mono { font-size: calc(12px * var(--ui-scale, 1)); } }
     .th { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; button { flex: none; } } /* the team's name, then its buttons on the same line */
     .team > .dot { margin-top: 9px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; flex: none; } .dot.off { background: var(--muted); opacity: .5; }
     .pill { margin-left: 4px; font-size: calc(11px * var(--ui-scale, 1)); border-radius: 5px; padding: 1px 7px; background: color-mix(in srgb, var(--text) 8%, transparent); }
-    .pill.own { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+    .pill.own { background: transparent; border: 1px solid var(--border); color: var(--muted); }
     .lbl { color: var(--muted); font-size: calc(12px * var(--ui-scale, 1)); margin: 12px 0 5px; }
     .inv { display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 10px; border: 1px solid var(--border); border-radius: 8px;
       .mono { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12px * var(--ui-scale, 1)); } }

@@ -25,13 +25,13 @@
   --g-card-face: linear-gradient(180deg, #1a1c21, #15171b); --g-card-rim: rgba(255, 255, 255, .08);
   --g-card-light: radial-gradient(120% 60% at 50% -20%, rgba(150, 180, 220, .07), transparent 70%);
   --g-slab: 0 1px 0 rgba(200, 220, 255, .10) inset, 0 2px 0 #2d3037, 0 4px 0 #24272c, 0 6px 0 #1a1c20, 0 24px 30px -12px rgba(0, 0, 0, .9);
-  --g-slab-hover: 0 1px 0 rgba(200, 220, 255, .16) inset, 0 2px 0 #353943, 0 4px 0 #2b2f36, 0 6px 0 #1a1c20, 0 8px 0 1px rgba(90, 170, 255, .3),
+  --g-slab-hover: 0 1px 0 rgba(200, 220, 255, .16) inset, 0 2px 0 #353943, 0 4px 0 #2b2f36, 0 6px 0 #1a1c20, 0 8px 0 1px rgba(95, 139, 204, .3),
     0 34px 34px -14px rgba(0, 0, 0, .95);
   --g-icon-lift: drop-shadow(0 10px 8px rgba(0, 0, 0, .7)) drop-shadow(0 0 14px rgba(80, 200, 170, .25));
   /* the search bar and the quick buttons: thinner slabs with grey edges, lighter than the page, so the thickness shows */
   --g-slab-thin: 0 1px 0 rgba(255, 255, 255, .16) inset, 0 -1px 0 rgba(0, 0, 0, .35) inset, 0 2px 0 #34373e, 0 4px 0 #2a2d33, 0 5px 0 #1d1f23, 0 18px 24px -10px rgba(0, 0, 0, .85);
   --g-slab-btn: 0 1px 0 rgba(255, 255, 255, .16) inset, 0 2px 0 #34373e, 0 4px 0 #2a2d33, 0 5px 0 #1d1f23, 0 12px 16px -8px rgba(0, 0, 0, .85);
-  --g-slab-btn-hover: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 2px 0 #3a3e46, 0 4px 0 #2f323a, 0 5px 0 #1d1f23, 0 7px 0 1px rgba(90, 170, 255, .3), 0 18px 20px -8px rgba(0, 0, 0, .9);
+  --g-slab-btn-hover: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 2px 0 #3a3e46, 0 4px 0 #2f323a, 0 5px 0 #1d1f23, 0 7px 0 1px rgba(95, 139, 204, .3), 0 18px 20px -8px rgba(0, 0, 0, .9);
   --g-slab-btn-down: 0 1px 0 rgba(255, 255, 255, .1) inset, 0 1px 0 #34373e, 0 2px 0 #1d1f23, 0 4px 8px -4px rgba(0, 0, 0, .8);
   /* the colour tokens stay opaque: dialogs, pop-ups, menus and panels throughout the app paint with them,
      and over other content a see-through one is unreadable. The glass comes from the --g-* colours, used on purpose
@@ -39,8 +39,8 @@
   --bg: #0d0e11; --chrome: #141519; --panel: #15161a; --tab: #1f2025;
   --surface: #191a1e; --surface-2: #232429; --hover: rgba(255, 255, 255, .07);
   --border: rgba(255, 255, 255, .12); --line: rgba(255, 255, 255, .09);
-  --text: #e9eaed; --muted: #9a9ea7; --faint: #686c75; --accent: #5aa9ff;
-  --selected: rgba(255, 255, 255, .10); --accent-soft: rgba(90, 169, 255, .14); --input-bg: rgba(0, 0, 0, .3);
+  --text: #e9eaed; --muted: #9a9ea7; --faint: #686c75; --accent: #6a93cf; --primary: #3d6fb6; --primary-hover: #4778bf;
+  --selected: rgba(255, 255, 255, .10); --accent-soft: rgba(106, 147, 207, .14); --input-bg: rgba(0, 0, 0, .3);
   --shadow: 0 18px 40px rgba(0, 0, 0, .6);
 }
 :root.glacier.light {
@@ -56,17 +56,17 @@
   --g-card-face: var(--g-slab-face); --g-card-rim: var(--g-slab-rim);
   --g-card-light: linear-gradient(180deg, var(--g-sheen), transparent 40%), linear-gradient(100deg, transparent 30%, var(--g-sheen) 42%, transparent 52%);
   --g-slab: 0 1px 0 #fff inset, 0 -2px 0 rgba(22, 24, 28, .05) inset, 0 2px 0 #e4e6e9, 0 4px 0 #dbdee2, 0 6px 0 #d2d5da, 0 24px 28px -14px rgba(22, 24, 28, .28);
-  --g-slab-hover: 0 1px 0 #fff inset, 0 2px 0 #e4e6e9, 0 4px 0 #dbdee2, 0 6px 0 #d2d5da, 0 8px 0 1px rgba(31, 122, 224, .25), 0 34px 34px -14px rgba(22, 24, 28, .32);
+  --g-slab-hover: 0 1px 0 #fff inset, 0 2px 0 #e4e6e9, 0 4px 0 #dbdee2, 0 6px 0 #d2d5da, 0 8px 0 1px rgba(44, 90, 160, .25), 0 34px 34px -14px rgba(22, 24, 28, .32);
   --g-slab-thin: 0 1px 0 #fff inset, 0 -2px 0 rgba(22, 24, 28, .05) inset, 0 2px 0 #e4e6e9, 0 4px 0 #dbdee2, 0 16px 22px -12px rgba(22, 24, 28, .25);
   --g-slab-btn: 0 1px 0 #fff inset, 0 2px 0 #e4e6e9, 0 4px 0 #d6d9dd, 0 10px 14px -8px rgba(22, 24, 28, .25);
-  --g-slab-btn-hover: 0 1px 0 #fff inset, 0 2px 0 #e4e6e9, 0 4px 0 #d6d9dd, 0 6px 0 1px rgba(31, 122, 224, .2), 0 16px 18px -8px rgba(22, 24, 28, .3);
+  --g-slab-btn-hover: 0 1px 0 #fff inset, 0 2px 0 #e4e6e9, 0 4px 0 #d6d9dd, 0 6px 0 1px rgba(44, 90, 160, .2), 0 16px 18px -8px rgba(22, 24, 28, .3);
   --g-slab-btn-down: 0 1px 0 #fff inset, 0 1px 0 #e4e6e9, 0 3px 6px -3px rgba(22, 24, 28, .25);
   --g-icon-lift: drop-shadow(0 8px 7px rgba(22, 24, 28, .28));
   --bg: #f2f3f5; --chrome: #f8f9fa; --panel: #fbfbfc; --tab: #eceef0;
   --surface: #ffffff; --surface-2: #f4f5f7; --hover: rgba(22, 24, 28, .05);
   --border: rgba(22, 24, 28, .13); --line: rgba(22, 24, 28, .08);
-  --text: #1c1e22; --muted: #5d6168; --faint: #8a8f97; --accent: #1f7ae0;
-  --selected: rgba(31, 122, 224, .14); --accent-soft: rgba(31, 122, 224, .12); --input-bg: #ffffff;
+  --text: #1c1e22; --muted: #5d6168; --faint: #8a8f97; --accent: #2c5aa0; --primary: #2c5aa0; --primary-hover: #26508f;
+  --selected: rgba(44, 90, 160, .14); --accent-soft: rgba(44, 90, 160, .12); --input-bg: #ffffff;
   --shadow: 0 18px 40px rgba(22, 24, 28, .18);
 }
 
@@ -125,8 +125,9 @@
   .modal { border-radius: 16px; }
   .modal-head, .modal-foot { background: transparent !important; }
   .modal-backdrop { background: rgba(0, 0, 0, .45); }
-  button.primary { background: linear-gradient(180deg, #6cc0ff, #2f8cf0); border-color: rgba(255, 255, 255, .25);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 6px 14px -6px rgba(47, 140, 240, .8); color: #fff; }
+  /* the main action of a screen: denim with a soft edge of light (no glow) */
+  :is(.modal-foot, .foot, .wfoot, .dfoot, .cfoot, .lwf-foot, .pal-foot) button.primary, button.primary.main {
+    background: var(--primary); border-color: rgba(255, 255, 255, .14); box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset; color: #fff; }
 }
 :root.glacier.light {
   .modal-backdrop { background: rgba(120, 150, 190, .25); }

@@ -23,7 +23,7 @@ import { Icon } from '../components/icon';
         <button type="button" class="eye" (click)="show.set(!show())" [title]="show() ? 'Hide' : 'Show'">{{ show() ? 'Hide' : 'Show' }}</button>
       </div>
       @if (wrong()) { <div class="err">That is not the master password.</div> }
-      <button type="submit" class="primary go" [disabled]="!pw || busy()">{{ busy() ? 'Unlocking…' : 'Unlock' }}</button>
+      <button type="submit" class="primary main go" [disabled]="!pw || busy()">{{ busy() ? 'Unlocking…' : 'Unlock' }}</button>
       <button type="button" class="later" (click)="later()">Not now - ask for passwords when connecting</button>
     </form>
   </div>`,

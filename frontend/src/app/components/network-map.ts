@@ -584,7 +584,7 @@ const INTERVALS = [0, 30, 60, 120, 180, 300];
     .kpi b { display: block; font-size: 20px; font-weight: 650; margin-top: 2px; } .kpi.amb b { color: #f5a524; } .kpi.bad b { color: #f87171; }
     .tbar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; flex-wrap: wrap; } .tbar .tl { font-size: 14px; margin-right: 6px; }
     .segv { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; } .segv button { border: 0; border-radius: 0; background: none; padding: 4px 12px; font-size: 12.5px; }
-    .segv button.on { background: var(--accent); color: #fff; } .segv button:disabled { opacity: .45; }
+    .segv button.on { background: var(--primary); color: #fff; } .segv button:disabled { opacity: .45; }
     .tg { display: flex; align-items: center; gap: 5px; font-size: 12.5px; }
     .dtab { flex: none; max-height: 32%; display: flex; flex-direction: column; border-top: 1px solid var(--border); min-height: 0; }
     .dth { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; font-size: 13px; }
@@ -597,7 +597,7 @@ const INTERVALS = [0, 30, 60, 120, 180, 300];
     .hd { display: flex; align-items: center; gap: 8px; padding: 12px 16px 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
     .hd .tt { min-width: 0; } .hd h1 { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.2; }
     .hd .sub { margin: 3px 0 0; font-size: 12px; color: var(--muted, #8b8e96); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hd .pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .hd .pri { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
     .ib.on { border-color: var(--accent); color: var(--accent); } .ib em { font-style: normal; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #f87171; color: #fff; font-size: 11px; }
     .morew { position: relative; } .more { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 250px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.35); font-size: 12px; }
     .more > label:not(.chk) { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .more select, .more input.comm { width: 140px; }

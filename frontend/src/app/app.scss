@@ -234,7 +234,7 @@ app-command-window { flex: none; }
 .home-empty { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1px dashed var(--border); border-radius: var(--r-lg); background: var(--surface);
   .ei { width: 40px; height: 40px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
   > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; b { font-weight: 600; } span { color: var(--muted); font-size: calc(12.5px * var(--ui-scale, 1)); } }
-  button { flex: none; height: 32px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; } }
+  button { flex: none; height: 32px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 500; } }
 
 /* status bar (modern) */
 .status.modern { height: 26px; background: var(--surface); border-top-color: var(--line); font-size: calc(11.5px * var(--ui-scale, 1));
@@ -272,7 +272,7 @@ app-command-window { flex: none; }
 .home .card .cact > span { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text); transition: background .1s, border-color .1s;
   &:hover { border-color: var(--accent); color: var(--accent); }
-  &.p { background: var(--accent); border-color: var(--accent); color: #fff; &:hover { filter: brightness(1.1); color: #fff; } } }
+  &.p { background: var(--primary); border-color: var(--primary); color: #fff; &:hover { filter: brightness(1.1); color: #fff; } } }
 @media (hover: none) { .home .card .cact { opacity: 1; pointer-events: auto; } }
 
 /* when it was used and whether it is open: bottom right, and up to the top right while the quick buttons show */

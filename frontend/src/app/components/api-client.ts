@@ -163,7 +163,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         <button type="button" class="envb" (click)="envMenu($event)" [class.on]="!!envId()" title="Environment: its variables win over the session's">
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
           <span translate="no">{{ envName() || 'No Environment' }}</span><span class="cv">▾</span></button>
-        <button type="button" class="ib" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in this request and where their values come from">{{ '{ }' }}</button>
+        <button type="button" class="ib" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in use: see and change their values, and where they come from" aria-label="Variables"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       @if (viewOn() && view(); as vw) {
       <div class="card vpanel">
@@ -215,11 +215,12 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         @if (draft().coll) { <span class="cc" translate="no">{{ collName(draft().coll) }}{{ draft().req.folder ? ' / ' + draft().req.folder : '' }} /</span> }
         <input class="rn0" [ngModel]="draft().req.name" (ngModelChange)="setReq({ name: $event })" placeholder="Untitled Request" spellcheck="false" translate="no" aria-label="Request name" />
         <span class="sp"></span>
-        <app-session-select class="sess" [value]="path()" (changed)="choose($event)" [filter]="apiFilter" [allowNone]="true" noneLabel="No session (send the URL as it is)"
-          placeholder="No session" title="Choose an API session" hint="Its base URL, login and variables are used." emptyText="No API session yet: API → New API Session." />
-        <select class="fs env" [ngModel]="env()" (ngModelChange)="env.set($event); loadToken(); refreshVars()" title="Which values of the session's variables">
-          <option value="">Values: {{ sessEnvName() }}</option><option value="production">Values: Production</option></select>
-        <div class="split-btn"><button type="button" (click)="save()" [title]="draft().coll ? 'Save to the collection' : 'Save to a collection'">Save{{ draft().dirty ? ' •' : '' }}</button><button type="button" class="dd" (click)="saveMenu($event)" title="More">▾</button></div>
+        <app-session-select class="sess" [class.none]="!path()" [value]="path()" (changed)="choose($event)" [filter]="apiFilter" [allowNone]="true" noneLabel="No session (send the URL as it is)"
+          placeholder="No session" title="Choose an API session" hint="Its base URL, login and variables are used. With none, the URL is sent as it is." emptyText="No API session yet: API → New API Session." />
+        @if (path()) {
+          <span class="vseg" role="radiogroup" title="Which values of the session's variables"><button type="button" [class.on]="!env()" (click)="env.set(''); loadToken(); refreshVars()">{{ sessEnvName() }}</button><button type="button" [class.on]="env() === 'production'" (click)="env.set('production'); loadToken(); refreshVars()">Production</button></span>
+        }
+        <div class="split-btn"><button type="button" class="svb" (click)="save()" [title]="draft().coll ? 'Save to the collection' : 'Save to a collection'"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></svg>Save{{ draft().dirty ? ' •' : '' }}</button><button type="button" class="dd" (click)="saveMenu($event)" title="More">▾</button></div>
       </div>
       <div class="bar">
         <app-combo class="meth" [class]="'meth m-' + draft().req.method" [value]="draft().req.method" (valueChange)="setMethod($event)" [options]="methodOpts" placeholder="GET" emptyText="Type a new method" name="method" label="Method" />
@@ -250,8 +251,6 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
           @if (s.apiInsecure) { <span class="chip warn">TLS: any certificate</span> } @else if (s.apiCaFile) { <span class="chip">TLS: own CA trusted</span> }
           @if (prod()) { <span class="chip bad">Production: changes (POST, PUT, PATCH, DELETE) ask first</span> }
           <button type="button" class="setb" (click)="editSession()" title="Base URL, authentication, variables and TLS of this API session">⚙ Session Settings</button>
-        } @else {
-          <span class="chip">No session: the URL is sent as it is. Choose an API session for its base URL and login, or an environment for {{ '{{variables}}' }}.</span>
         }
         @if (unresolved().length) { <span class="chip bad" translate="no">No value: {{ unresolved().join(', ') }}</span> }
       </div>
@@ -281,7 +280,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                     @for (p of draft().req.params ?? []; track $index) {
                       <tr><td><input type="checkbox" [ngModel]="!p.off" (ngModelChange)="p.off = !$event; urlFromParams()" /></td>
                         <td><input [(ngModel)]="p.key" (ngModelChange)="urlFromParams()" spellcheck="false" placeholder="Key" /></td><td><app-var-input class="kvv" [value]="p.value" (valueChange)="p.value = $event; urlFromParams()" [known]="known()" placeholder="Value" /></td>
-                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x" (click)="del(draft().req.params!, $index); urlFromParams()">✕</a></td></tr>
+                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x del" title="Remove" aria-label="Remove" (click)="del(draft().req.params!, $index); urlFromParams()"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></a></td></tr>
                     }
                   </tbody></table>
                   <button type="button" class="add" (click)="add('params')">+ Add Parameter</button>
@@ -313,7 +312,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                       <tr><td><input type="checkbox" [ngModel]="!p.off" (ngModelChange)="p.off = !$event; touch()" /></td>
                         <td><app-combo class="hc" [value]="p.key" (valueChange)="p.key = $event; touch()" [options]="keyOpts(p.key)" placeholder="Key" emptyText="All common headers are used - type any name" [name]="'hk' + $index" /></td>
                         <td><app-combo class="hc" [value]="p.value" (valueChange)="p.value = $event; touch()" [options]="valueOpts(p.key)" placeholder="Value" emptyText="Type the value" [name]="'hv' + $index" /></td>
-                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x" (click)="del(draft().req.headers!, $index)">✕</a></td></tr>
+                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x del" title="Remove" aria-label="Remove" (click)="del(draft().req.headers!, $index)"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></a></td></tr>
                     }
                   </tbody></table>
                   <button type="button" class="add" (click)="add('headers')">+ Add Header</button>
@@ -348,7 +347,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   @case ('urlencoded') {
                     <table class="kv"><thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead><tbody>@for (p of draft().req.body!.form ?? []; track $index) {
                       <tr><td><input type="checkbox" [ngModel]="!p.off" (ngModelChange)="p.off = !$event; touch()" /></td><td><input [(ngModel)]="p.key" (ngModelChange)="touch()" placeholder="Key" /></td><td><input [(ngModel)]="p.value" (ngModelChange)="touch()" placeholder="Value" /></td>
-                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x" (click)="del(draft().req.body!.form!, $index)">✕</a></td></tr>
+                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x del" title="Remove" aria-label="Remove" (click)="del(draft().req.body!.form!, $index)"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></a></td></tr>
                     }</tbody></table><button type="button" class="add" (click)="addForm()">+ Add Field</button>
                   }
                   @case ('form') {
@@ -357,7 +356,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                         <td class="ty"><a class="tyb" (click)="p.type = p.type === 'file' ? '' : 'file'; touch()" title="Text or File">{{ p.type === 'file' ? 'File' : 'Text' }} ▾</a></td>
                         <td>@if (p.type === 'file') { <div class="fr"><input [(ngModel)]="p.value" (ngModelChange)="touch()" placeholder="/path/to/file" /><button type="button" (click)="pickFile(p)">Choose…</button></div> }
                           @else { <input [(ngModel)]="p.value" (ngModelChange)="touch()" placeholder="Value" /> }</td>
-                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x" (click)="del(draft().req.body!.form!, $index)">✕</a></td></tr>
+                        <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td><a class="x del" title="Remove" aria-label="Remove" (click)="del(draft().req.body!.form!, $index)"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></a></td></tr>
                     }</tbody></table><button type="button" class="add" (click)="addForm()">+ Add Field</button>
                   }
                   @case ('binary') {
@@ -817,7 +816,20 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .bar .url { flex: 1; min-width: 200px; font-family: var(--mono); }
     .bar > select, .bar > input, .bar > button, .bar > app-session-select { height: 30px; box-sizing: border-box; }
     .sess { width: 220px; flex: none; } .env { max-width: 170px; }
-    button.pri { background: var(--accent); color: #fff; border-color: var(--accent); min-width: 72px; }
+    button.pri { font-weight: 600; min-width: 72px; }
+    /* method and URL in one box */
+    .bar .meth ::ng-deep input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .bar .url { margin-left: -9px; } .bar .url ::ng-deep .vi, .bar .url ::ng-deep input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+    /* a row's trash shows on hover (always on touch) */
+    a.x.del { display: inline-flex; color: var(--muted); opacity: 0; } tr:hover a.x.del, tr:focus-within a.x.del { opacity: 1; } a.x.del:hover { color: var(--danger); }
+    @media (hover: none) { a.x.del { opacity: 1; } }
+    .bar button.pri, .btns button.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    .bar button.pri:hover:not(:disabled), .btns button.pri:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .sess.none ::ng-deep .pick { border: 1px dashed var(--border); color: var(--muted); }
+    .vseg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm, 5px); overflow: hidden; height: 28px;
+      button { height: 26px; border: 0; border-radius: 0; background: transparent; padding: 0 9px; font-size: 12px; color: var(--muted); }
+      button.on { background: var(--hover); color: var(--text); font-weight: 600; } }
+    .svb { display: inline-flex; align-items: center; gap: 6px; }
     .setb { height: 24px; padding: 0 9px; font-size: 12px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .chip { border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
@@ -864,7 +876,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .rb:hover { background: var(--hover); color: var(--text); } .rb.on { background: var(--accent-soft); color: var(--accent); }
     .rb .mi { width: 16px; height: 16px; fill: currentColor; flex: none; } .rb .mc { width: 16px; height: 16px; fill: currentColor; margin: 0 -4px 0 -3px; }
     .rb.icon { padding: 0 5px; }
-    .rb.ai { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); } .rb.ai:hover { background: var(--accent-soft); } .rb.ai:disabled { opacity: .6; cursor: default; }
+    .rb.ai { color: var(--muted); } .rb.ai svg { color: var(--accent); } .rb.ai:hover { background: var(--hover); color: var(--text); } .rb.ai:disabled { opacity: .6; cursor: default; }
     .gt .rb.ai { height: 30px; padding: 0 12px; }
     .gt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
     .npw { position: relative; height: 0; z-index: 6; }
@@ -918,7 +930,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .nt { align-self: center; padding: 2px 10px; cursor: pointer; color: var(--muted); font-size: 16px; }
     .envb { align-self: center; height: 28px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap; overflow: hidden; }
     .envb.on { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); } .cv { color: var(--muted); font-size: 10px; }
-    .ib { align-self: center; height: 28px; padding: 0 9px; font: 600 12px var(--mono); margin-left: 6px; } .ib.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    .ib { align-self: center; height: 28px; padding: 0 9px; font: 600 12px var(--mono); margin-left: 6px; } .ib.on { color: var(--text); border-color: var(--line); background: var(--hover); } .ib { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
     .crumb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 6px; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; }
     .rn0 { border-color: transparent; background: transparent; font-weight: 600; min-width: 120px; flex: 0 1 360px; } .rn0:hover, .rn0:focus { border-color: var(--border); background: var(--input-bg); }
     .split-btn { display: inline-flex; } .split-btn > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
