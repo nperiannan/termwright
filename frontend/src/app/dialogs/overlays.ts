@@ -1,5 +1,5 @@
 import { menuBar, menuDanger, menuIcon } from '../core/menu';
-import { Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Autofocus } from '../core/autofocus';
 import { Backend } from '../core/backend';
@@ -142,6 +142,10 @@ export class Overlays {
   constructor() {
     // a menu that would run past the bottom or right edge of the window moves up / left (its real size, once drawn)
     effect(() => { if (this.ui.menu()) requestAnimationFrame(() => this.fitMenu()); });
+    // a right-click menu is drawn the moment it opens, by this part of the page alone: it does not wait for
+    // (or fail with) the rest of the window
+    const cdr = inject(ChangeDetectorRef);
+    this.ui.drawMenuNow = () => { cdr.detectChanges(); this.fitMenu(); };
   }
   /** The button names what it does: Create, Rename, Save… */
   okFor(title: string) {

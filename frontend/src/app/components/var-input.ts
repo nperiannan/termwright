@@ -17,7 +17,7 @@ import { VarHover } from '../core/var-hover.service';
       @if (pop(); as p) {
         <div class="vpop" [style.left.px]="p.x" (mouseenter)="stay()" (mouseleave)="leave()" (mousedown)="$event.stopPropagation()">
           @if (p.path) {
-            <input class="vval" [(ngModel)]="p.edit" (keydown.enter)="savePath(p)" (keydown.escape)="pop.set(null)" placeholder="Enter value" />
+            <input class="vval" [(ngModel)]="p.edit" (keydown.enter)="savePath(p)" (keydown.escape)="pop.set(null)" placeholder="Enter value (empty: sent as it is)" />
             <div class="vrow"><span class="vsc s-path">:</span><span class="vsn">Path variable · also under Params</span><span class="sp"></span>
               @if (p.edit !== p.orig) { <a (click)="savePath(p)">Save</a> } @else { <span class="vk">:{{ p.name }}</span> }</div>
           } @else if (p.dyn) { <div class="vdyn">A dynamic variable: a new value each time the request is sent.</div> }

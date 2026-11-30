@@ -237,7 +237,9 @@ func FullURL(r Request, t *Target) (string, error) {
 	if len(r.PathVars) > 0 {
 		pv := map[string]string{}
 		for _, p := range r.PathVars {
-			if !p.Off && p.Key != "" {
+			// a path variable with no value stays as it is (:generate), as Postman does: some APIs have
+			// such parts themselves (VOSS: /operation/auth-token/:generate)
+			if !p.Off && p.Key != "" && p.Value != "" {
 				pv[p.Key] = Resolve(p.Value, t.Vars)
 			}
 		}

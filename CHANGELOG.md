@@ -4,6 +4,10 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+- Fixed: API Client, a path variable with no value was dropped from the URL - `/operation/auth-token/:generate` (the VOSS REST API's token request) was sent as `/operation/auth-token/` and failed. With no value it now stays as it is, as in Postman; *Path Variables* says so in the empty value box.
+- API Client: a request stopped by the server's TLS certificate (self-signed, not standards compliant, expired - as on many lab switches) shows **Send Without Checking the Certificate**: it turns *Settings → SSL certificate verification* off for that request and sends it again (Save keeps it). Postman does not check certificates unless asked.
+- The window draws a right-click menu by itself the moment it opens, and the URL box its text as you type, without waiting for the rest of the page. When a part of the window fails to update, a notice says so with **Copy Details** (an installed Termwright has no console), so it can be reported.
+
 ## 0.48.0 (2026-11-30)
 
 The **team server tells everyone which cloud each switch is connected to** - Cloud connector checks per device type (EXOS / Switch Engine and VOSS / Fabric Engine to start with, any other technology added with a command and two patterns), shown in the Session Manager and on the admin page - and an **API Client** that can **Cancel** a waiting request, draws what you type at once and lets you edit and paste cURL.

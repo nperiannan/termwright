@@ -1493,7 +1493,9 @@ The password, key, token, client secret and the values of secret variables are k
 
 **Side panel.** Drag the edge between the side panel and the request to make it wider or narrower (double-click: the usual width); the width is kept. The same works between the request and the response: drag the edge between them up or down (double-click: the usual split). **History** is folded by default: click its title to open it (it stays as you leave it). Right-click a request in History → **Save to a Collection…** to keep it. **Save Request** closes only with Save or Cancel (or Esc). Its name is optional: left empty, the request is named by its method and path, as before.
 
-**Path variables.** A `:name` part of the URL's path (`/auth-token/:generate`) is a path variable, as in Postman: it is coloured in the URL (blue with a value, red without), hovering it opens a box to type its value, and it is listed under **Params → Path Variables**. `{{variables}}` in parameter values are coloured too, with the same hover box as in the URL.
+**Path variables.** A `:name` part of the URL's path (`/auth-token/:generate`) is a path variable, as in Postman: it is coloured in the URL (blue with a value, red without), hovering it opens a box to type its value, and it is listed under **Params → Path Variables**. One with no value is sent as it is (`:generate` stays in the URL), as Postman does. `{{variables}}` in parameter values are coloured too, with the same hover box as in the URL.
+
+**Certificates.** A request to a device whose TLS certificate the computer does not accept (self-signed, *not standards compliant*, expired) stops with that error and a **Send Without Checking the Certificate** button: it sets *Settings → SSL certificate verification* to *Off* for that request and sends it again; Save keeps it. For a whole API session, tick *Accept any certificate* in its properties.
 
 **Collections.** Hover a request or folder and click **⋯** (or right-click) for its menu: Open, Open in a New Tab, Run, Ask AI, Generate Tests, Copy as cURL, Copy URL, Rename, Duplicate, Delete; a folder has Run Folder… and New Request Here.
 

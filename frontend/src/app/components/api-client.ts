@@ -290,7 +290,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   <div class="sh"><b>Path Variables</b><span class="mut">the :name parts of the URL</span></div>
                   <table class="kv"><thead><tr><th></th><th>Key</th><th>Value</th><th>Description</th><th></th></tr></thead><tbody>
                     @for (p of draft().req.pathVars!; track p.key) {
-                      <tr><td></td><td class="ro" translate="no">{{ p.key }}</td><td><app-var-input class="kvv" [value]="p.value" (valueChange)="p.value = $event; touch()" [known]="known()" placeholder="Value" /></td>
+                      <tr><td></td><td class="ro" translate="no">{{ p.key }}</td><td><app-var-input class="kvv" [value]="p.value" (valueChange)="p.value = $event; touch()" [known]="known()" [placeholder]="'empty: sent as :' + p.key" /></td>
                         <td><input [(ngModel)]="p.desc" (ngModelChange)="touch()" placeholder="Description" /></td><td></td></tr>
                     }
                   </tbody></table>
@@ -521,7 +521,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             }
             @if (busy() && res()) { <div class="sbar"><i></i></div> }
             @if (res(); as r) {
-              @if (r.error) { <div class="err">{{ r.error }}</div> }
+              @if (r.error) { <div class="err">{{ r.error }}
+                @if (certErr(r.error) && st().verify !== 'off') { <div class="errfix"><button type="button" class="rb" (click)="sendNoVerify()">Send Without Checking the Certificate</button>
+                  <span>Lab devices often have a self-signed certificate (Postman does not check it unless asked). This turns the check off for this request - Settings → SSL certificate verification; Save keeps it.</span></div> }</div> }
               @if (r.skipped) { <div class="mut pad">The pre-request script skipped this request (pm.execution.skipRequest).</div> }
               @switch (resTab()) {
                 @case ('body') {
@@ -888,6 +890,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     :host-context(.light) .m.POST, :host-context(.light) .meth.m-POST ::ng-deep input { color: #b45309; } :host-context(.light) .m.PUT, :host-context(.light) .meth.m-PUT ::ng-deep input { color: #1d4ed8; } :host-context(.light) .m.PATCH, :host-context(.light) .meth.m-PATCH ::ng-deep input { color: #7e22ce; }
     pre.out.mono, pre.json.mono ::ng-deep span { color: #fff !important; }
     :host-context(.light) pre.out.mono, :host-context(.light) pre.json.mono ::ng-deep span { color: #000 !important; }
+    .errfix { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: var(--text); white-space: normal; span { color: var(--muted); font-size: 12px; }
+      button { background: var(--surface, var(--bg)); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 11px; font-weight: 600; cursor: pointer; } }
     .err { margin: 10px 12px; padding: 8px 10px; border-radius: var(--r); background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); white-space: pre-wrap; }
     .empty { padding: 40px; color: var(--muted); text-align: center; line-height: 1.7; }
     .tr { padding: 6px 14px; border-bottom: 1px solid var(--line); } .tr b { color: var(--ok); margin-right: 6px; } .tr.bad b { color: var(--danger); }
@@ -1737,6 +1741,11 @@ export class ApiClient implements OnInit, OnDestroy {
     const d = this.draft();
     return { session: this.path(), env: this.env(), collection: d.coll || undefined, environment: this.envId() || undefined, request: wire(d.req), vars: this.vars };
   }
+
+  /** A TLS certificate the client would not accept (self-signed, expired, not standards compliant …). */
+  certErr(e: string) { return /x509|certificate|tls: /i.test(e) && !/cancelled/.test(e); }
+  /** The certificate error's button: this request without the check, sent again. */
+  sendNoVerify() { this.setSt({ verify: 'off' }); void this.send(); }
 
   async send(download = false) {
     if (this.busy() || !this.draft().req.url.trim()) return;

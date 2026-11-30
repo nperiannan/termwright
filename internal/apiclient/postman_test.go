@@ -102,3 +102,17 @@ func TestEnvironmentImportExport(t *testing.T) {
 		t.Fatal(c.Requests)
 	}
 }
+
+// A path variable with no value stays in the URL as it is (Postman does the same): the VOSS REST API's
+// /operation/auth-token/:generate is a part of the path, not a variable.
+func TestEmptyPathVarStays(t *testing.T) {
+	r := Request{Method: "POST", URL: "https://10.1.1.1:9443/rest/openapi/v0/operation/auth-token/:generate", PathVars: []KV{{Key: "generate"}}}
+	u, err := FullURL(r, &Target{Vars: map[string]string{}})
+	if err != nil || u != "https://10.1.1.1:9443/rest/openapi/v0/operation/auth-token/:generate" {
+		t.Fatalf("%q %v", u, err)
+	}
+	r.PathVars[0].Value = "x"
+	if u, _ = FullURL(r, &Target{Vars: map[string]string{}}); !strings.HasSuffix(u, "/auth-token/x") {
+		t.Fatalf("with a value: %q", u)
+	}
+}

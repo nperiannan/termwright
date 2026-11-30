@@ -20,7 +20,9 @@ export class Ui {
   private backend = inject(Backend);
   private appRef = inject(ApplicationRef);
   /** Draw now: a right-click menu must be on screen in the same moment, not when the page next catches up. */
-  private drawNow() { try { this.appRef.tick(); } catch { /* drawn by the next pass */ } }
+  private drawNow() { try { (this.drawMenuNow ?? (() => this.appRef.tick()))(); } catch { /* drawn by the next pass */ } }
+  /** Set by the overlays: draws the menu at once. */
+  drawMenuNow?: () => void;
 
   readonly settings = signal<Settings | null>(null);
   /** True while saved passwords wait for the master password. */
