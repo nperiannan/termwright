@@ -145,6 +145,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
           <div class="rt" role="tab" [class.on]="i === active() && !viewOn()" [attr.aria-selected]="i === active() && !viewOn()" (click)="switchTab(i); viewOn.set(false)" (auxclick)="$event.button === 1 && closeTab(i, $event)" [title]="d.req.url">
             <span [class]="'m ' + d.req.method">{{ d.req.method === 'DELETE' ? 'DEL' : d.req.method }}</span>
             <span class="nm" translate="no">{{ tabTitle(d.req) || 'Untitled Request' }}</span>
+            @if (isPending(d.key)) { <span class="spin" title="Waiting for the answer"></span> }
             @if (d.dirty) { <span class="dot" title="Not saved"></span> }
             <a class="cx" (click)="closeTab(i, $event)" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
           </div>
@@ -959,6 +960,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .rt { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; max-width: 220px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
     .rt.on { color: var(--text); border-bottom-color: var(--accent); background: var(--panel); } .rt .nm { overflow: hidden; text-overflow: ellipsis; }
     .rt .m { min-width: 0; } .rt .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+    .rt .spin { width: 10px; height: 10px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--accent) 28%, transparent); border-top-color: var(--accent); animation: rtspin .8s linear infinite; }
+    @keyframes rtspin { to { transform: rotate(360deg); } }
     .rt .cx { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border-radius: 5px; color: var(--muted); opacity: .75; cursor: pointer; } .rt.on .cx, .rt:hover .cx { opacity: 1; } .rt .cx:hover { background: var(--hover); color: var(--text); }
     .nt { align-self: center; padding: 2px 10px; cursor: pointer; color: var(--muted); font-size: 16px; }
     .envb { align-self: center; height: 28px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap; overflow: hidden; }
@@ -1109,13 +1112,13 @@ export class ApiClient implements OnInit, OnDestroy {
     const d = this.draft(), w = this.ws();
     if (w) { await this.backend.httpWsClose(w.id).catch(() => undefined); return; }
     if (this.busy() || !d.req.url.trim()) return;
-    this.busy.set(true);
+    this.wsBusy.set(true);
     const r = this.sendReq(), now = () => new Date().toISOString();
     try {
       let o;
       try { o = await this.backend.httpWsConnect(r); } catch (e) {
         if (!/production session/i.test(errText(e))) throw e;
-        if (!(await this.ui.confirm(tr('Connect to a Production API?'), tr('A WebSocket to {0} with the Production session {1}.', r.request.url, this.path()), tr('Connect'), true))) { this.busy.set(false); return; }
+        if (!(await this.ui.confirm(tr('Connect to a Production API?'), tr('A WebSocket to {0} with the Production session {1}.', r.request.url, this.path()), tr('Connect'), true))) { this.wsBusy.set(false); return; }
         o = await this.backend.httpWsConnect({ ...r, confirmed: true });
       }
       this.wsState.update(l => ({ ...l, [d.key]: { id: o.id, since: Date.now(), log: [] } }));
@@ -1126,7 +1129,7 @@ export class ApiClient implements OnInit, OnDestroy {
     } catch (e) {
       this.wsPush(d.key, { dir: 'error', text: errText(e), size: 0, at: now() });
     }
-    this.busy.set(false);
+    this.wsBusy.set(false);
   }
   async wsSend() {
     const w = this.ws(), text = this.draft().req.body?.raw ?? '';
@@ -1280,21 +1283,36 @@ export class ApiClient implements OnInit, OnDestroy {
   readonly reqTab = signal('params');
   readonly resTab = signal('body');
   readonly res = signal<HResponse | null>(null);
-  readonly busy = signal(false);
-  /** The send that can be cancelled, and the seconds it has been waiting. */
-  private sendId = '';
-  readonly elapsed = signal(0);
-  private elapsedT?: ReturnType<typeof setInterval>;
-  private startWait() { this.elapsed.set(0); const t0 = Date.now(); clearInterval(this.elapsedT); this.elapsedT = setInterval(() => this.elapsed.set(Math.floor((Date.now() - t0) / 1000)), 500); }
-  private stopWait() { clearInterval(this.elapsedT); this.sendId = ''; }
+  /** Requests on their way, by tab (its draft key): every tab sends, waits and is cancelled on its own, and the
+   *  answer goes to the tab that sent it - another tab can send meanwhile. */
+  readonly pending = signal<Record<number, { id: string; t0: number }>>({});
+  private readonly wsBusy = signal(false);
+  /** This tab is waiting (its request, or a WebSocket connecting). */
+  readonly busy = computed(() => this.wsBusy() || !!this.pending()[this.draft().key]);
+  isPending(key: number) { return !!this.pending()[key]; }
+  private readonly now = signal(Date.now());
+  private nowT?: ReturnType<typeof setInterval>;
+  /** The seconds this tab's request has been waiting. */
+  readonly elapsed = computed(() => { const p = this.pending()[this.draft().key]; return p ? Math.max(0, Math.floor((this.now() - p.t0) / 1000)) : 0; });
+  private setPending(key: number, v: { id: string; t0: number } | null) {
+    this.pending.update(m => { const n = { ...m }; if (v) n[key] = v; else delete n[key]; return n; });
+    const any = Object.keys(this.pending()).length > 0;
+    if (any && !this.nowT) this.nowT = setInterval(() => this.now.set(Date.now()), 500);
+    if (!any && this.nowT) { clearInterval(this.nowT); this.nowT = undefined; }
+  }
+  /** An answer goes to the tab that sent it, also when another tab is open now (a closed tab drops it). */
+  private putRes(key: number, res: HResponse | null) {
+    if (this.draft().key === key) this.res.set(res);
+    else this.openTabs.update(l => l.map(t => t.key === key ? { ...t, res } : t));
+  }
   /** Cancel: stops the request now (the window is free at once; the server may still get it). */
   /** Shows the progress bar sweeping back (right to left) for a moment after Cancel. */
   readonly barBack = signal(false);
   private barBackT?: ReturnType<typeof setTimeout>;
   cancelSend() {
-    const id = this.sendId; if (!id) return;
+    const p = this.pending()[this.draft().key]; if (!p) return;
     this.barBack.set(true); clearTimeout(this.barBackT); this.barBackT = setTimeout(() => this.barBack.set(false), 460);
-    void this.backend.httpCancel(id).catch(() => {});
+    void this.backend.httpCancel(p.id).catch(() => {});
   }
   readonly pretty = signal(true);
   /** The answer's body in plain black / white instead of colours (kept for this viewer). */
@@ -1511,6 +1529,8 @@ export class ApiClient implements OnInit, OnDestroy {
     const d = i === this.active() ? this.draft() : this.openTabs()[i];
     if (d.dirty && (d.req.url.trim() || d.coll) && !(await this.ui.confirm(tr('Close Request'), tr('{0} has changes that are not saved. Close it anyway?', d.req.name || d.req.url || tr('This request')), tr('Close'), true))) return;
     this.stash();
+    const pend = this.pending()[d.key];
+    if (pend) { void this.backend.httpCancel(pend.id).catch(() => {}); this.setPending(d.key, null); }
     const w = this.wsState()[d.key];
     if (w) void this.backend.httpWsClose(w.id).catch(() => undefined);
     const l = this.openTabs().filter((_, j) => j !== i);
@@ -1867,11 +1887,12 @@ export class ApiClient implements OnInit, OnDestroy {
   sendNoVerify() { this.setSt({ verify: 'off' }); void this.send(); }
 
   async send(download = false) {
+    const key = this.draft().key;
     if (this.busy() || !this.draft().req.url.trim()) return;
-    this.busy.set(true);
-    this.sendId = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    this.startWait();
-    const r = { ...this.sendReq(), sendId: this.sendId };
+    const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    this.now.set(Date.now());
+    this.setPending(key, { id, t0: Date.now() });
+    const r = { ...this.sendReq(), sendId: id };
     try {
       let res: HResponse;
       try {
@@ -1879,10 +1900,10 @@ export class ApiClient implements OnInit, OnDestroy {
       } catch (e) {
         if (!/production session/i.test(errText(e))) throw e;
         const ok = await this.ui.confirm(tr('Change a Production API?'), tr('{0} {1} with the Production session {2}.', r.request.method, r.request.url, this.path()), tr('Send'), true);
-        if (!ok) { this.stopWait(); this.busy.set(false); return; }
+        if (!ok) { this.setPending(key, null); return; }
         res = await this.backend.httpSend({ ...r, confirmed: true });
       }
-      this.res.set(res);
+      this.putRes(key, res);
       this.log(res);
       if (this.rec.recording()) {
         const q = r.request, h: Record<string, string> = {};
@@ -1893,15 +1914,14 @@ export class ApiClient implements OnInit, OnDestroy {
       if (res.envSet || res.globalSet || res.vars) { void this.loadEnvs(); void this.refreshVars(); }
       if (res.collSet && Object.keys(res.collSet).length) void this.loadColls(); // pm.collectionVariables.set is saved in the collection
       if (download && res.status) void this.saveRes(res);
-      if (res.tests?.length && this.resTab() === 'body' && res.tests.some(t => !t.pass)) this.resTab.set('tests');
+      if (res.tests?.length && this.draft().key === key && this.resTab() === 'body' && res.tests.some(t => !t.pass)) this.resTab.set('tests');
       this.history.set(await this.backend.httpHistory().catch(() => this.history()));
       void this.loadToken();
     } catch (e) {
-      this.res.set(null);
+      this.putRes(key, null);
       this.ui.toast(errText(e), 'error');
     }
-    this.stopWait();
-    this.busy.set(false);
+    this.setPending(key, null);
   }
 
   private log(r: HResponse) {

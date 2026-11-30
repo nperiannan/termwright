@@ -127,6 +127,8 @@ const PAGE_NAMES: Record<Page, string> = { general: 'General', folders: 'Files &
                 <div>
                   <label class="inline-check"><input type="checkbox" name="ahs" [ngModel]="!!s.autoHideSessions" (ngModelChange)="s.autoHideSessions = $event" /> Fold the Session Manager away while a NetBench, API, Syslog or SNMP tab is open</label>
                   <div class="hint">More room for those tabs. A Session Manager you have hidden stays hidden; one that is shown comes back on any other tab, and its Sessions strip opens it for as long as you stay on those tabs.</div>
+                  <label class="inline-check"><input type="checkbox" name="ahsi" [ngModel]="!!s.autoHideSessionsIdle" (ngModelChange)="s.autoHideSessionsIdle = $event" /> Hide the Session Manager 10 seconds after you leave it</label>
+                  <div class="hint">On any tab. Its Sessions strip brings it back; it stays while you type in it or one of its menus is open. Also in the Session Manager's ⋯ menu.</div>
                 </div></div>
                 <div class="f"><label>Start page cards</label>
                 <div>

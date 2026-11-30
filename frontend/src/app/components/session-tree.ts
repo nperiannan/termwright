@@ -393,6 +393,7 @@ export class SessionTree implements AfterViewInit, OnDestroy {
       { label: (this.reach() ? '✓ ' : '') + 'Show Which Devices Answer' + (this.reach() && this.reachFolder() ? ' (in ' + this.reachFolder() + ')' : ''), action: () => this.toggleReach() },
       { label: (s?.compactRows ? '✓ ' : '') + 'Compact Rows', action: () => this.ui.patchSettings({ compactRows: !s?.compactRows }) },
       { label: s?.sessionManagerRight ? 'Move to the Left' : 'Move to the Right', action: () => this.ui.actionHandler('toggle-session-manager-side') },
+      { label: (s?.autoHideSessionsIdle ? '✓ ' : '') + 'Auto-Hide After 10 Seconds', hint: s?.autoHideSessionsIdle ? 'the Sessions strip shows it' : '', action: () => this.ui.patchSettings({ autoHideSessionsIdle: !s?.autoHideSessionsIdle }) },
       { label: 'Hide Session Manager', action: () => this.ui.actionHandler('toggle-session-manager') },
     ]);
   }

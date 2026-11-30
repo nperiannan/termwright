@@ -1,6 +1,6 @@
 import { A11y } from './core/a11y';
 import { TestBrowsers } from './core/test-browsers';
-import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Backend, errText } from './core/backend';
 import { SessionOps } from './core/session-ops.service';
@@ -114,7 +114,24 @@ export class App implements OnInit {
   private readonly wideTab = computed(() => { const k = this.tabs.active()?.kind; return k === 'lab' || k === 'api' || k === 'syslog' || k === 'snmp'; });
   /** The user opened the folded Session Manager on a wide tab: it stays until another kind of tab is active. */
   readonly treePeek = signal(false);
-  readonly treeFolded = computed(() => !!this.settings()?.showSessionManager && !!this.settings()?.autoHideSessions && this.wideTab() && !this.treePeek());
+  readonly treeFolded = computed(() => !!this.settings()?.showSessionManager && (
+    (!!this.settings()?.autoHideSessions && this.wideTab() && !this.treePeek()) || (!!this.settings()?.autoHideSessionsIdle && this.treeIdle())));
+  // ---- Auto-Hide After 10 Seconds (the Session Manager's ⋯ menu): it folds away 10 s after the pointer leaves it,
+  // unless you are typing in it or one of its menus is open; its Sessions strip brings it back ----
+  readonly treeIdle = signal(false);
+  private treeIdleT?: ReturnType<typeof setTimeout>;
+  treeActive() { clearTimeout(this.treeIdleT); this.treeIdleT = undefined; if (this.treeIdle()) this.treeIdle.set(false); }
+  treeAway() {
+    clearTimeout(this.treeIdleT);
+    if (!this.settings()?.autoHideSessionsIdle) return;
+    this.treeIdleT = setTimeout(() => {
+      const a = document.activeElement, typing = !!a?.closest('aside.tree') && a.matches('input, textarea, select, [contenteditable="true"]');
+      const busy = typing || !!this.ui.menu() || !!document.querySelector('aside.tree:hover');
+      if (busy) this.treeAway(); else if (this.settings()?.autoHideSessionsIdle) this.treeIdle.set(true);
+    }, 10000);
+  }
+  /** Turned on (the pointer is on the menu, outside the Session Manager): the 10 s start now; turned off: shown again. */
+  private readonly treeIdleSetting = effect(() => { if (this.settings()?.autoHideSessionsIdle) untracked(() => this.treeAway()); else untracked(() => this.treeActive()); });
   private readonly treePeekReset = effect(() => { if (!this.wideTab()) this.treePeek.set(false); });
   readonly cmdHeight = signal(this.loadNum('termwright.cmdHeight', 110));
   readonly findOpen = signal(false);
