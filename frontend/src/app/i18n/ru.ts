@@ -4936,6 +4936,8 @@ const ru: Record<string, string> = {
   'Clear Response': 'Очистить ответ',
   'Untitled Request': 'Запрос без имени',
   'No Environment': 'Без окружения',
+  'Production values': 'Значения Production',
+  'Save As, Duplicate, Send and Download': 'Сохранить как, дублировать, отправить и скачать',
   'Manage Environments…': 'Управление окружениями…',
   'Globals': 'Глобальные',
   '+ New Environment': '+ Новое окружение',

@@ -46,6 +46,7 @@ const PATHS: Record<string, string> = {
   reconnect: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
   disconnect: 'M18 6L6 18M6 6l12 12',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  save: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
   paste: 'M9 4h6v3H9zM7 5H5v15h14V5h-2',
   find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5',
   // eraser

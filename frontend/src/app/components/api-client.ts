@@ -160,10 +160,6 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         }
         <a class="nt" (click)="newTab(); viewOn.set(false)" title="New request">+</a>
         <span class="sp"></span>
-        <button type="button" class="envb" (click)="envMenu($event)" [class.on]="!!envId()" title="Environment: its variables win over the session's">
-          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
-          <span translate="no">{{ envName() || 'No Environment' }}</span><span class="cv">▾</span></button>
-        <button type="button" class="ib" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in use: see and change their values, and where they come from" aria-label="Variables"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       @if (viewOn() && view(); as vw) {
       <div class="card vpanel">
@@ -215,18 +211,25 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         @if (draft().coll) { <span class="cc" translate="no">{{ collName(draft().coll) }}{{ draft().req.folder ? ' / ' + draft().req.folder : '' }} /</span> }
         <input class="rn0" [ngModel]="draft().req.name" (ngModelChange)="setReq({ name: $event })" placeholder="Untitled Request" spellcheck="false" translate="no" aria-label="Request name" />
         <span class="sp"></span>
-        <app-session-select class="sess" [class.none]="!path()" [value]="path()" (changed)="choose($event)" [filter]="apiFilter" [allowNone]="true" noneLabel="No session (send the URL as it is)"
-          placeholder="No session" title="Choose an API session" hint="Its base URL, login and variables are used. With none, the URL is sent as it is." emptyText="No API session yet: API → New API Session." />
-        @if (path()) {
-          <span class="vseg" role="radiogroup" title="Which values of the session's variables"><button type="button" [class.on]="!env()" (click)="env.set(''); loadToken(); refreshVars()">{{ sessEnvName() }}</button><button type="button" [class.on]="env() === 'production'" (click)="env.set('production'); loadToken(); refreshVars()">Production</button></span>
-        }
-        <div class="split-btn"><button type="button" class="svb" (click)="save()" [title]="draft().coll ? 'Save to the collection' : 'Save to a collection'"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></svg>Save{{ draft().dirty ? ' •' : '' }}</button><button type="button" class="dd" (click)="saveMenu($event)" title="More">▾</button></div>
+        <span class="ctxl">
+          <span class="sesw" title="API session: its base URL, login and variables are used. With none, the URL is sent as it is."><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg><app-session-select class="sess txt" [class.none]="!path()" [value]="path()" (changed)="choose($event)" [filter]="apiFilter" [allowNone]="true" noneLabel="No session (send the URL as it is)"
+          placeholder="No session" title="Choose an API session" hint="Its base URL, login and variables are used. With none, the URL is sent as it is." emptyText="No API session yet: API → New API Session." /></span>
+          @if (path()) { <span class="dsep">·</span><button type="button" class="hl" (click)="valuesMenu($event)" title="Which values of the session's variables">{{ env() === 'production' ? 'Production' : sessEnvName() }} values<span class="cv">▾</span></button> }
+          <span class="dsep">·</span>
+        <button type="button" class="envb hl" (click)="envMenu($event)" [class.on]="!!envId()" title="Environment: its variables win over the session's">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+          <span translate="no">{{ envName() || 'No Environment' }}</span><span class="cv">▾</span></button>
+          <span class="dsep">·</span>
+        <button type="button" class="ib hl" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in use: see and change their values, and where they come from" aria-label="Variables"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </span>
+        <button type="button" class="qi" (click)="save()" [title]="(draft().dirty ? 'Not saved - ' : '') + (draft().coll ? 'Save to the collection' : 'Save to a collection')" aria-label="Save"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></svg>@if (draft().dirty) { <i class="nsd"></i> }</button>
+        <button type="button" class="qi" (click)="moreMenu($event)" title="Save As, Duplicate, Send and Download" aria-label="More"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
       <div class="bar">
         <app-combo class="meth" [class]="'meth m-' + draft().req.method" [value]="draft().req.method" (valueChange)="setMethod($event)" [options]="methodOpts" placeholder="GET" emptyText="Type a new method" name="method" label="Method" />
         <app-var-input class="url" [value]="draft().req.url" (valueChange)="kind() === 'grpc' ? setReq({ url: $event }) : setUrl($event)" (enter)="primary()" [known]="known()" [placeholder]="urlHint()" label="URL" [pathVars]="kind() === 'grpc' ? null : (draft().req.pathVars ?? [])" (pathVar)="setPathVar($event.key, $event.value)" />
         @if (kind() === 'http') {
-          <div class="split-btn send">@if (busy()) { <button type="button" class="pri stop" (click)="cancelSend()" title="Stop waiting and cancel the request">Cancel</button> } @else { <button type="button" class="pri" (click)="send()" [disabled]="!draft().req.url.trim()">Send</button> }<button type="button" class="pri dd" (click)="sendMenu($event)" [disabled]="busy() || !draft().req.url.trim()" title="Send and Download">▾</button></div>
+          <div class="split-btn send">@if (busy()) { <button type="button" class="pri stop" (click)="cancelSend()" title="Stop waiting and cancel the request">Cancel</button> } @else { <button type="button" class="pri" (click)="send()" [disabled]="!draft().req.url.trim()">Send</button> }</div>
         } @else {
           <button type="button" class="pri go" [class.stop]="!!ws()" (click)="primary()" [disabled]="(busy() && !ws()) || !draft().req.url.trim()">{{ primaryLabel() }}</button>
         }
@@ -832,6 +835,18 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       button { height: 26px; border: 0; border-radius: 0; background: transparent; padding: 0 9px; font-size: 12px; color: var(--muted); }
       button.on { background: var(--hover); color: var(--text); font-weight: 600; } }
     .svb { display: inline-flex; align-items: center; gap: 6px; }
+    /* the name row reads as text: session, values, environment and variables are words you click; Save and ⋯ quiet icons */
+    .ctxl { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--muted); min-width: 0; }
+    .dsep { color: var(--faint); padding: 0 2px; }
+    .hl { height: 26px !important; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border: 0 !important; background: transparent !important; color: var(--text); font-weight: 500; border-radius: 5px; max-width: 240px; white-space: nowrap; overflow: hidden; }
+    .hl:hover { background: var(--hover) !important; } .hl .cv { margin-left: 2px; }
+    .envb.hl { color: var(--muted); } .envb.hl.on { color: var(--ok); } .ib.hl { margin-left: 0; width: 28px; padding: 0; justify-content: center; color: var(--muted); } .ib.hl.on { color: var(--text); background: var(--hover) !important; }
+    .sesw { display: inline-flex; align-items: center; gap: 2px; padding-left: 6px; color: var(--muted); }
+    .sess.txt ::ng-deep .pick { border: 0 !important; background: transparent !important; height: 26px; padding: 0 6px; color: var(--text); font-weight: 500; }
+    .sess.txt ::ng-deep .pick:hover { background: var(--hover) !important; } .sess.txt.none ::ng-deep .pick { color: var(--muted); }
+    .qi { flex: none; position: relative; width: 30px; height: 28px !important; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0 !important; background: transparent !important; color: var(--muted); border-radius: 6px; }
+    .qi:hover { background: var(--hover) !important; color: var(--text); }
+    .qi .nsd { position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     .setb { height: 24px; padding: 0 9px; font-size: 12px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .chip { border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
@@ -933,7 +948,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .envb { align-self: center; height: 28px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap; overflow: hidden; }
     .envb.on { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); } .cv { color: var(--muted); font-size: 10px; }
     .ib { align-self: center; height: 28px; padding: 0 9px; font: 600 12px var(--mono); margin-left: 6px; } .ib.on { color: var(--text); border-color: var(--line); background: var(--hover); } .ib { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
-    .crumb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px; padding: 4px 0 6px; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; }
+    .crumb { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; min-width: 0; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
     .rn0 { border-color: transparent; background: transparent; font-weight: 600; min-width: 120px; flex: 0 1 360px; } .rn0:hover, .rn0:focus { border-color: var(--border); background: var(--input-bg); }
     .split-btn { display: inline-flex; } .split-btn > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .split-btn > .dd { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, #000 25%, transparent); padding: 0 7px; min-width: 0; }
@@ -1609,9 +1624,22 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   // ---- menus ----
   sendMenu(ev: MouseEvent) { this.ui.showMenu(ev, [{ label: 'Send', icon: 'play', action: () => void this.send() }, { label: 'Send and Download', icon: 'download', action: () => void this.send(true) }]); }
-  saveMenu(ev: MouseEvent) {
+  /** The ⋯ of the name row: the Save menu, and Send and Download. */
+  /** Opens a header menu under its button instead of at the pointer. */
+  private under(ev: MouseEvent): MouseEvent {
+    const r = (ev.currentTarget as HTMLElement | null)?.getBoundingClientRect?.();
+    if (!r) return ev;
+    return { preventDefault: () => ev.preventDefault(), stopPropagation: () => ev.stopPropagation(), clientX: r.left, clientY: r.bottom + 4 } as unknown as MouseEvent;
+  }
+  moreMenu(ev: MouseEvent) { this.saveMenu(this.under(ev), [{ separator: true }, { label: 'Send and Download', icon: 'download', disabled: !this.draft().req.url.trim() || this.busy(), action: () => void this.send(true) }]); }
+  valuesMenu(ev: MouseEvent) {
+    const set = (v: string) => { this.env.set(v); void this.loadToken(); void this.refreshVars(); };
+    this.ui.showMenu(this.under(ev), [{ label: this.sessEnvName() + ' values (the session\'s own)', icon: !this.env() ? 'check' : '', action: () => set('') },
+      { label: 'Production values', icon: this.env() === 'production' ? 'check' : '', action: () => set('production') }]);
+  }
+  saveMenu(ev: MouseEvent, extra: MenuItem[] = []) {
     this.ui.showMenu(ev, [{ label: 'Save', icon: 'save', action: () => void this.save() }, { label: 'Save As…', icon: 'save', action: () => this.askSave() },
-      { separator: true }, { label: 'Duplicate in a New Tab', icon: 'copy', action: () => this.openDraft(mkDraft(structuredClone({ ...this.draft().req, id: undefined, name: (this.draft().req.name || '') + ' copy' }), '', '', true)) }]);
+      { separator: true }, { label: 'Duplicate in a New Tab', icon: 'copy', action: () => this.openDraft(mkDraft(structuredClone({ ...this.draft().req, id: undefined, name: (this.draft().req.name || '') + ' copy' }), '', '', true)) }, ...extra]);
   }
   snippetMenu(ev: MouseEvent) {
     const pre = this.scriptTab() === 'pre';
@@ -1696,7 +1724,7 @@ export class ApiClient implements OnInit, OnDestroy {
   }
   readonly envs = signal<HEnv[]>([]);
   envMenu(ev: MouseEvent) {
-    this.ui.showMenu(ev, [
+    this.ui.showMenu(this.under(ev), [
       { label: (this.envId() ? '' : '✓ ') + 'No Environment', icon: '', action: () => this.useEnv('') },
       ...this.envList().map(e => ({ label: (e.id === this.envId() ? '✓ ' : '') + e.name, hint: e.vars.length + ' variables', icon: '', action: () => this.useEnv(e.id) })),
       { separator: true },
