@@ -99,6 +99,9 @@ type Server struct {
 	factsSem  chan struct{}
 	cloud     FactsRun        // the cloud status reading now
 	cloudBusy map[string]bool // devices whose cloud status is being read
+	// cloudNoted: when a member last got a notice of a device's cloud status (member|device →); startedAt: the start
+	cloudNoted map[string]time.Time
+	startedAt  time.Time
 	// runCLI reads a device (clirun.Run; tests change it)
 	runCLI func(ctx context.Context, t clirun.Target, paging string, cmds []string) ([]string, string, error)
 
@@ -152,6 +155,7 @@ func Open(dir, name, version string, logger *log.Logger) (*Server, string, error
 	if err := s.save(); err != nil {
 		return nil, "", err
 	}
+	s.startedAt = time.Now()
 	go s.flushLoop()
 	go s.cloudLoop()
 	return s, code, nil

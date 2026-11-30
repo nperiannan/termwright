@@ -194,22 +194,32 @@ export class TeamStatusService {
     return null;
   }
 
+  /** The cloud statuses of all teams by address:port and by MAC (the Session Manager asks for every row). */
+  private readonly cloudIdx = computed(() => {
+    const m = new Map<string, { c: CloudStatus; team: string }>();
+    for (const v of this.views().values()) for (const c of v.status.cloud ?? []) {
+      const k = c.device.host.trim().toLowerCase() + ':' + (c.device.port || defPort(c.device.protocol));
+      if (!m.has(k)) m.set(k, { c, team: v.team });
+      const mac = normMac(c.device.mac);
+      if (mac && !m.has('mac:' + mac)) m.set('mac:' + mac, { c, team: v.team });
+    }
+    return m;
+  });
   /** A session's device's cloud status (null: no team has read it). */
   cloudOf(x: SessionLike | null | undefined): CloudView | null {
     const s = this.target(x);
     if (!s || !s.hostname || !this.views().size) return null;
-    for (const v of this.views().values()) {
-      const c = (v.status.cloud ?? []).find(c => sameDevice(s, c.device));
-      if (!c) continue;
-      const ago = (t?: string) => t ? span((Date.now() - Date.parse(t)) / 1000) + ' ago' : '';
-      const read = 'by the team server' + (c.at ? ', ' + ago(c.at) : '');
-      const last = c.state !== 'connected' && c.lastConnected ? ago(c.lastConnected) : undefined;
-      if (!c.state) return { cls: 'err', text: 'not read', server: '', read, err: c.err, title: 'Cloud: not read - ' + (c.err ?? ''), team: v.team };
-      if (c.state === 'off') return { cls: 'off', text: 'not onboarded', server: '', read, last, err: c.err, title: 'Cloud: not onboarded (no cloud server set)', team: v.team };
-      const ok = c.state === 'connected', text = ok ? 'connected' : 'not connected';
-      return { cls: ok ? 'ok' : 'warn', text, server: c.server ?? '', read, last, err: c.err, title: `Cloud: ${text} · ${c.server ?? ''} (read ${ago(c.at)})`, team: v.team };
-    }
-    return null;
+    const idx = this.cloudIdx(), port = s.port || defPort(s.protocol ?? ''), mac = normMac(s.mac);
+    const hit = idx.get((s.hostname ?? '').trim().toLowerCase() + ':' + port) ?? (mac ? idx.get('mac:' + mac) : undefined);
+    if (!hit) return null;
+    const c = hit.c, v = { team: hit.team };
+    const ago = (t?: string) => t ? span((Date.now() - Date.parse(t)) / 1000) + ' ago' : '';
+    const read = 'by the team server' + (c.at ? ', ' + ago(c.at) : '');
+    const last = c.state !== 'connected' && c.lastConnected ? ago(c.lastConnected) : undefined;
+    if (!c.state) return { cls: 'err', text: 'not read', server: '', read, err: c.err, title: 'Cloud: not read - ' + (c.err ?? ''), team: v.team };
+    if (c.state === 'off') return { cls: 'off', text: 'not onboarded', server: '', read, last, err: c.err, title: 'Cloud: not onboarded (no cloud server set)', team: v.team };
+    const ok = c.state === 'connected', text = ok ? 'connected' : 'not connected';
+    return { cls: ok ? 'ok' : 'warn', text, server: c.server ?? '', read, last, err: c.err, title: `Cloud: ${text} · ${c.server ?? ''} (read ${ago(c.at)})`, team: v.team };
   }
 
   /** Short label for a badge. */

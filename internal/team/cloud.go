@@ -300,7 +300,11 @@ func (s *Server) applyCloud(id string, c facts.Cloud, err error, command, notify
 			s.note(notify, "%s", t)
 		}
 	}
-	_ = s.save()
+	// team.json is written when something changed (a check of every device in a big lab is not a write
+	// per device); the time of the last reading follows with the next write
+	if changed || notify != "" || s.cloud.Done+1 >= s.cloud.Total {
+		_ = s.save()
+	}
 	if changed || notify != "" {
 		s.wake(changed)
 	}
@@ -349,9 +353,50 @@ func (s *Server) cloudOnTake(me *memberRec, refs []DeviceRef) {
 			ids = append(ids, d.ID)
 		}
 	}
-	if len(ids) > 0 {
-		s.startCloud(ids, me.ID)
+	// A device read moments ago is not read again (several members opening it, a tab reconnecting): its
+	// notice comes from that reading. A member gets one notice per device in half an hour, and none for
+	// the devices everyone still had open when the server started (their Termwright reports them again).
+	now := s.now()
+	quiet := now.Sub(s.startedAt) >= 0 && now.Sub(s.startedAt) < 3*time.Minute
+	if s.cloudNoted == nil {
+		s.cloudNoted = map[string]time.Time{}
 	}
+	var read []string
+	for _, id := range ids {
+		var d *Device
+		for _, x := range s.st.Inventory {
+			if x.ID == id {
+				d = x
+			}
+		}
+		k := me.ID + "|" + id
+		tell := !quiet && now.Sub(s.cloudNoted[k]) >= 30*time.Minute
+		if tell {
+			s.cloudNoted[k] = now
+		}
+		if at, err := time.Parse(time.RFC3339, cloudAt(d)); err == nil && now.Sub(at) < 2*time.Minute && d.Cloud.Err == "" {
+			if t := cloudText(d.Name, d.Cloud); tell && t != "" {
+				s.note(me.ID, "%s", t)
+				s.wake(false)
+			}
+			continue
+		}
+		if tell {
+			s.startCloud([]string{id}, me.ID)
+		} else {
+			read = append(read, id)
+		}
+	}
+	if len(read) > 0 {
+		s.startCloud(read, "")
+	}
+}
+
+func cloudAt(d *Device) string {
+	if d == nil || d.Cloud == nil {
+		return ""
+	}
+	return d.Cloud.At
 }
 
 // cloudLoop reads every device's cloud status every CloudSettings.Every minutes.
@@ -362,7 +407,8 @@ func (s *Server) cloudLoop() {
 	for range t.C {
 		s.mu.Lock()
 		if last.IsZero() {
-			last = s.now()
+			// the first reading of all comes two minutes after the server starts (an update brings it up to date)
+			last = s.now().Add(-time.Duration(max(s.cloudSettings().Every, 2)-2) * time.Minute)
 		}
 		every := s.cloudSettings().Every
 		if every > 0 && s.now().Sub(last) >= time.Duration(every)*time.Minute {

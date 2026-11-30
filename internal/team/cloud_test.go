@@ -20,13 +20,15 @@ func TestCloudStatus(t *testing.T) {
 	own, _ := anon.Join(ctx, JoinRequest{OwnerCode: code, Name: "Owner"})
 	oc := NewClient(addr(ts), s.Fingerprint(), own.Token)
 	var mu sync.Mutex
-	exosState, lastUser := "CONNECTED TO XIQ", ""
+	exosState, lastUser, exosReads := "CONNECTED TO XIQ", "", 0
 	s.mu.Lock()
+	s.startedAt = time.Now().Add(-time.Hour) // not just started: notices are given
 	s.runCLI = func(_ context.Context, t clirun.Target, paging string, cmds []string) ([]string, string, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch strings.Join(cmds, "|") {
 		case "show iqagent":
+			exosReads++
 			return []string{"XIQ Address                         dl2r1.qa.xcloudiq.com\nStatus                              " + exosState + "\nLast Health Status                  SUCCESS\n"}, "SHA256:k", nil
 		case "show application iqagent":
 			return []string{"Agent Oper State        : disconnected\nServer Address          : dl3r2.qa.xcloudiq.com\n"}, "SHA256:v", nil
@@ -71,6 +73,43 @@ func TestCloudStatus(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("notes %+v", st.Notes)
+	}
+	// closed and opened again at once: not read again (read moments ago), and no second notice
+	_ = oc.Presence(ctx, nil)
+	_ = oc.Presence(ctx, []DeviceRef{{Host: "10.0.0.1", Port: 22, Protocol: "SSH2", Since: "2026-11-30T10:05:00Z"}})
+	wait()
+	st, _ = oc.Status(ctx, 0, 0)
+	mu.Lock()
+	reads := exosReads
+	mu.Unlock()
+	n := 0
+	for _, x := range st.Notes {
+		if strings.Contains(x.Text, "se-1 is connected") {
+			n++
+		}
+	}
+	if reads != 1 || n != 0 { // read once (when opened); the first notice was delivered above
+		t.Fatalf("reads %d notices %d", reads, n)
+	}
+	// just after the server started: a device opened is read, without a notice (Termwright reports the
+	// tabs everyone still has open again)
+	s.mu.Lock()
+	s.startedAt = time.Now()
+	s.mu.Unlock()
+	_ = oc.Presence(ctx, []DeviceRef{{Host: "10.0.0.1", Port: 22, Protocol: "SSH2", Since: "2026-11-30T10:05:00Z"}, {Host: "10.0.0.2", Port: 22, Protocol: "SSH2", Since: "2026-11-30T10:06:00Z"}})
+	wait()
+	st, _ = oc.Status(ctx, 0, 0)
+	s.mu.Lock()
+	feRead := s.st.Inventory[1].Cloud != nil
+	s.startedAt = time.Now().Add(-time.Hour)
+	s.mu.Unlock()
+	for _, x := range st.Notes {
+		if strings.Contains(x.Text, "fe-1") {
+			t.Fatalf("a notice just after the start: %q", x.Text)
+		}
+	}
+	if !feRead {
+		t.Fatal("fe-1 was not read when opened")
 	}
 	// Read Now: both; the VOSS one is set to a server and not connected; the EXOS one is not connected now
 	// and keeps when it last was
@@ -148,6 +187,17 @@ func TestCloudStatus(t *testing.T) {
 	s.mu.Unlock()
 	if fe.State != "disconnected" {
 		t.Fatalf("a push changed the cloud status %+v", fe)
+	}
+	// another address: the status of the old one is dropped (read again)
+	d.Host = "10.0.0.22"
+	if err := oc.SaveDevices(ctx, []Device{d}); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	gone := s.st.Inventory[1].Cloud == nil
+	s.mu.Unlock()
+	if !gone {
+		t.Fatal("a new address kept the old cloud status")
 	}
 }
 

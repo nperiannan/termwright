@@ -42,7 +42,7 @@ A team starts with this check and one for VOSS / Fabric Engine (`show applicatio
 
 **Device logins** has **+ Add Login for a Device Type** for devices other than EXOS, VOSS and Cisco IOS (e.g. *ArubaOS-CX*). The logins stay on the team server; members never get them.
 
-**When it is read**: when a member opens or reserves a device (that member gets a notice such as *5520-48T-1 is connected to dl2r1.qa.xcloudiq.com*), every 60 minutes (*every … minutes*, 0 for never), optionally when devices are added, and with **Read Cloud Status Now** (Inventory) or **Read Cloud Status** for the selected devices.
+**When it is read**: when a member opens or reserves a device (that member gets a notice such as *5520-48T-1 is connected to dl2r1.qa.xcloudiq.com* - one per device in half an hour; a device read in the last two minutes is not read again; none for the tabs everyone still has open when the server starts), two minutes after the server starts, every 60 minutes (*every … minutes*, 0 for never), optionally when devices are added, and with **Read Cloud Status Now** (Inventory) or **Read Cloud Status** for the selected devices.
 
 **Where it shows**: in every member's Session Manager (a cloud after the name and a *Cloud* section in the hover card: status, server, last connected, when read) and on the admin page's Inventory (*Cloud* column, which you can sort, and filters per server, *Not connected*, *Not onboarded* and *Not read*).
 

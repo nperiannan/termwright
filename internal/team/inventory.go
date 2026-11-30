@@ -453,7 +453,9 @@ func (s *Server) saveDevices(w http.ResponseWriter, r *http.Request, me *memberR
 				d.Model = cur.Model
 			}
 			d.Serial, d.BaseMAC, d.FactsAt, d.FactsBy, d.FactsErr = cur.Serial, cur.BaseMAC, cur.FactsAt, cur.FactsBy, cur.FactsErr
-			d.Cloud = cur.Cloud
+			if d.Host == cur.Host && d.Port == cur.Port && d.Protocol == cur.Protocol && d.DeviceType == cur.DeviceType {
+				d.Cloud = cur.Cloud // another address or device type: read again
+			}
 			*cur = d
 			changed++
 		}
