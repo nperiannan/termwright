@@ -1639,7 +1639,7 @@ export class ApiClient implements OnInit, OnDestroy {
     const saved = readPresets();
     this.ui.showMenu(ev, [
       ...this.presets.map((h, i) => ({ label: h.key + ': ' + h.value, hint: h.desc, icon: '', disabled: this.hasHeader(h.key, h.value), action: () => this.addPreset(i) })),
-      ...(saved.length ? [{ separator: true }, ...saved.map(p => ({ label: tr('Preset: {0}', p.name), hint: p.headers.length + ' headers', icon: '', action: () => this.applyPreset(p.headers) }))] : []),
+      ...(saved.length ? [{ separator: true }, ...saved.map(p => ({ label: tr('Preset: {0}', p.name), hint: (p.headers?.length ?? 0) + ' headers', icon: '', action: () => this.applyPreset(p.headers) }))] : []),
       { separator: true },
       { label: 'Save These Headers as a Preset…', icon: 'save', disabled: !(this.draft().req.headers ?? []).some(h => h.key), action: () => void this.savePreset() },
       ...saved.map(p => ({ label: tr('Remove Preset: {0}', p.name), icon: 'trash', action: () => writePresets(readPresets().filter(x => x.name !== p.name)) })),
@@ -1848,7 +1848,7 @@ export class ApiClient implements OnInit, OnDestroy {
   resCount(k: string): number | string {
     const r = this.res();
     if (!r) return 0;
-    if (k === 'headers') return r.headers.length;
+    if (k === 'headers') return r.headers?.length ?? 0;
     if (k === 'cookies') return r.cookies?.length ?? 0;
     if (k === 'tests') return r.tests?.length ? `${r.tests.length - this.failed()}/${r.tests.length}` : 0;
     return 0;

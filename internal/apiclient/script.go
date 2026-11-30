@@ -368,6 +368,12 @@ func Run(ctx context.Context, r Request, t *Target) Response {
 }
 
 func runInfo(ctx context.Context, r Request, t *Target, info scriptInfo) Response {
+	res := runOnce(ctx, r, t, info)
+	res.tidy()
+	return res
+}
+
+func runOnce(ctx context.Context, r Request, t *Target, info scriptInfo) Response {
 	if t.Vars == nil {
 		t.Vars = map[string]string{}
 	}

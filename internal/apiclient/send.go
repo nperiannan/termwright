@@ -477,6 +477,23 @@ func build(ctx context.Context, r Request, t *Target) (*http.Request, string, er
 // Send sends a request: its variables, the session's authentication (a login or OAuth token is fetched and
 // renewed by itself; once more after a 401), cookies and timings. Scripts are run by Run, not here.
 func Send(ctx context.Context, r Request, t *Target) Response {
+	res := sendOnce(ctx, r, t)
+	res.tidy()
+	return res
+}
+
+// tidy gives the lists of an answer that has none (a request that failed or was cancelled before an answer)
+// empty lists instead of null, so the window can count them.
+func (res *Response) tidy() {
+	if res.Headers == nil {
+		res.Headers = []KV{}
+	}
+	if res.ReqHeaders == nil {
+		res.ReqHeaders = []KV{}
+	}
+}
+
+func sendOnce(ctx context.Context, r Request, t *Target) Response {
 	switch strings.ToUpper(r.Method) {
 	case "GRPC":
 		return sendGRPC(ctx, r, t)
