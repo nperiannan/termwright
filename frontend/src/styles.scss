@@ -53,6 +53,25 @@ button { font: inherit; color: var(--text); background: var(--tab); border: 1px 
   &:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); filter: none; } }
 input, select, textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 8px; min-height: 28px;
   &:focus { outline: none; border-color: var(--accent); } }
+/* Drop-downs (0.48.1): one soft-filled style everywhere with Termwright's chevron - no system arrows - and Termwright's
+   own list when clicked (Overlays). The chevron and its room stay even where a component sets its own background. */
+:root { --sel-bg: color-mix(in srgb, var(--text) 7%, var(--surface)); --sel-bg-hover: color-mix(in srgb, var(--text) 11%, var(--surface));
+  --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238b8e96' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"); }
+:root.light { --chev: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236a6f78' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"); }
+select { -webkit-appearance: none; appearance: none; cursor: pointer; background-color: var(--sel-bg); border-color: transparent; border-radius: 7px; padding-right: 26px !important;
+  background-image: var(--chev) !important; background-repeat: no-repeat !important; background-position: right 9px center !important; background-size: 10px 6px !important;
+  &:hover:not(:disabled) { background-color: var(--sel-bg-hover); }
+  &:focus, &.sel-open { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background-color: var(--surface); }
+  &:disabled { opacity: .55; cursor: default; } }
+select:where([multiple], [size]:not([size="1"])) { -webkit-appearance: auto; appearance: auto; padding-right: 8px !important; background-image: none !important; background-color: var(--input-bg); border-color: var(--border); cursor: default; }
+.sel-catcher { position: fixed; inset: 0; z-index: 1000; }
+.sel-menu { position: fixed; z-index: 1001; max-height: min(340px, calc(100vh - 16px)); max-width: min(560px, calc(100vw - 16px)); overflow: auto; padding: 5px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow);
+  .opt { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 14px 0 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: calc(12.5px * var(--ui-scale, 1)); }
+  .opt.on { background: var(--hover); } .opt.dis { opacity: .45; cursor: default; }
+  .ck { width: 14px; flex: none; display: inline-flex; color: var(--accent); }
+  .lb { overflow: hidden; text-overflow: ellipsis; }
+  .grp { padding: 8px 8px 3px; font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); } }
 input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--accent); margin: 0; }
 input.short { width: 100px; }
 .mono { font-family: var(--mono); }
@@ -197,7 +216,7 @@ details.adv { margin-top: 16px; border-top: 1px solid var(--border); padding-top
     > label:empty { display: none; }
     > .hint { margin-top: 4px; }
     input:not([type=checkbox]):not([type=radio]):not(.short), select { min-height: 32px; }
-    select { max-width: 100%; } }
+    select { max-width: 100%; } > select { max-width: 460px; } }
   .modal-body .grid + .grid { margin-top: 12px; }
   .modal-body .grid > .checks { margin-top: 10px; }
   .modal-body .grid > .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
@@ -248,11 +267,8 @@ details.adv { margin-top: 16px; border-top: 1px solid var(--border); padding-top
   /* lists of switches sit in a card */
   .modal-body .checks { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 2px 14px; background: var(--surface);
     > label:first-child { padding-top: 8px; } }
-  /* fields in the wide dialogs stop at a readable width */
-  .modal.wide .modal-body .grid { max-width: 760px; }
   /* a row of buttons under the fields: space above it, and as wide as the fields */
   .modal-body .grid ~ .row { margin-top: 14px; }
-  .modal.wide .modal-body .grid ~ :is(.row, p.hint) { max-width: 760px; }
   .modal-body .grid + p.hint { margin-top: 10px; }
   /* check boxes in lists of options become switches */
   .checks input[type=checkbox], .inline-check input[type=checkbox], .sw input[type=checkbox] {

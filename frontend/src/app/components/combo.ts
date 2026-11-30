@@ -31,12 +31,13 @@ export interface ComboOption { value: string; label?: string; hint?: string; gro
     }`,
   styles: [`
     :host { position: relative; display: flex; align-items: center; min-width: 0; }
-    input { flex: 1; min-width: 0; padding-right: 28px !important; }
+    input { flex: 1; min-width: 0; padding-right: 28px !important; background-color: var(--sel-bg); border-color: transparent; border-radius: 7px; }
+    input:hover { background-color: var(--sel-bg-hover); } input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background-color: var(--surface); }
     .chev { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; }
     .chev:hover { color: var(--text); background: var(--hover); }
-    .list { position: fixed; z-index: 1000; max-height: 260px; overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); padding: 4px; }
-    .opt { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: calc(12.5px * var(--ui-scale, 1)); }
-    .opt.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .list { position: fixed; z-index: 1000; max-height: 260px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); padding: 5px; }
+    .opt { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px 0 8px; border-radius: 6px; cursor: pointer; font-size: calc(12.5px * var(--ui-scale, 1)); }
+    .opt.on { background: var(--hover); }
     .ck { width: 14px; flex: none; display: inline-flex; color: var(--accent); }
     .lb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     small { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: calc(11px * var(--ui-scale, 1)); white-space: nowrap; }

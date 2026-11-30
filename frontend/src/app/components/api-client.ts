@@ -764,9 +764,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
   styles: [`
     :host { display: block; height: 100%; }
     .ac.withvars { grid-template-columns: var(--sw, 270px) minmax(0, 1fr) 290px; }
-    .ac { height: 100%; display: grid; grid-template-columns: var(--sw, 270px) minmax(0, 1fr); gap: 10px; padding: 10px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); font-size: 13px; position: relative; }
+    .ac { height: 100%; display: grid; grid-template-columns: var(--sw, 270px) minmax(0, 1fr); gap: 2px; padding: 10px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); font-size: 13px; position: relative; }
     .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; position: relative; }
-    .grip { position: absolute; top: 0; bottom: 0; right: -9px; width: 8px; cursor: col-resize; z-index: 4; border-radius: 4px; }
+    .grip { position: absolute; top: 0; bottom: 0; right: -5px; width: 8px; cursor: col-resize; z-index: 4; border-radius: 4px; }
     .grip:hover, .grip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
     .hist.shut { flex: none; } .ch.tog { cursor: pointer; user-select: none; gap: 6px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); display: flex; flex-direction: column; min-height: 0; }
@@ -814,8 +814,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .st { font-size: 11px; color: var(--ok); } .st.bad, .bad { color: var(--danger); }
     .ren { flex: 1; padding: 1px 4px; }
     .mut { color: var(--muted); font-size: 12px; } .pad { padding: 10px 12px; } .pad2 { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
-    .main { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
-    .bar { display: flex; gap: 8px; align-items: center; }
+    .ac > .main { display: flex; flex-direction: column; gap: 0; padding: 0; min-width: 0; min-height: 0; }
+    .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
     .bar .url { flex: 1; min-width: 200px; font-family: var(--mono); }
     .bar > select, .bar > input, .bar > button, .bar > app-session-select { height: 30px; box-sizing: border-box; }
     .sess { flex: none; max-width: 300px; } .env { max-width: 170px; }
@@ -854,8 +854,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .chip.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
     .chip.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
     .chip.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
-    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 4px; position: relative; }
-    .vgrip { position: absolute; left: 0; right: 0; height: 8px; margin-top: -6px; cursor: row-resize; z-index: 4; border-radius: 4px; grid-row: 2; align-self: start; }
+    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 2px; position: relative; }
+    .vgrip { position: absolute; left: 0; right: 0; height: 8px; margin-top: -5px; cursor: row-resize; z-index: 4; border-radius: 4px; grid-row: 2; align-self: start; }
     .vgrip:hover, .vgrip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
     .tabs { display: flex; gap: 2px; align-items: center; border-bottom: 1px solid var(--border); padding: 0 8px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
     .tabs > a { padding: 8px 9px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
@@ -905,7 +905,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .npop .bad { color: var(--danger, #f87171); }
     .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
     /* The request's progress, in the gap between the request and the answer: a blue-violet streak with an arrow head while it waits, swept back right to left when it is cancelled. */
-    .pbar { position: absolute; left: 6px; right: 6px; height: 4px; margin-top: -4px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; clip-path: inset(-8px 0); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pb-c) 70%, transparent)); --pb-a: #3d6fb6; --pb-b: #7c6cf2; --pb-c: #c4b5ff; --pb-d: #fff; }
+    .pbar { position: absolute; left: 6px; right: 6px; height: 4px; margin-top: -3px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; clip-path: inset(-8px 0); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pb-c) 70%, transparent)); --pb-a: #3d6fb6; --pb-b: #7c6cf2; --pb-c: #c4b5ff; --pb-d: #fff; }
     .pbar i { position: absolute; top: 0; bottom: 0; left: -35%; width: 35%; background: linear-gradient(90deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(0 42%, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 58%); animation: pbar .8s cubic-bezier(.45, 0, .25, 1) infinite; }
     .pbar.back i { left: 100%; background: linear-gradient(270deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(100% 42%, 8px 0, 0 50%, 8px 100%, 100% 58%); animation: pbarBack .45s cubic-bezier(.5, 0, .75, 0) forwards; }
     :host-context(.light) .pbar { --pb-a: #2c5aa0; --pb-b: #6a4fe0; --pb-c: #8f78ff; --pb-d: #4b2fc4; }
@@ -944,7 +944,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .mons .rn { display: flex; align-items: center; gap: 6px; } .mons .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mons .m.MOCK { color: var(--accent); } .mdot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; } .mdot.ok { background: var(--ok); } .mdot.bad { background: var(--danger); } .mdot.off { opacity: .4; }
     .mons .hist { display: flex; gap: 2px; } .mons .hist i { width: 4px; height: 12px; border-radius: 1px; background: var(--ok); } .mons .hist i.bad { background: var(--danger); }
     .exr { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 4px; min-width: 0; } .exr .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .exr .st { font-weight: 600; color: var(--ok); } .exr .st.bad { color: var(--danger); }
-    .rtabs { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--border); min-height: 32px; overflow-x: auto; }
+    .rtabs { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--border); min-height: 32px; overflow-x: auto; padding-left: 6px; }
     .rt { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; max-width: 220px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
     .rt.on { color: var(--text); border-bottom-color: var(--accent); background: var(--panel); } .rt .nm { overflow: hidden; text-overflow: ellipsis; }
     .rt .m { min-width: 0; } .rt .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
@@ -953,9 +953,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .envb { align-self: center; height: 28px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap; overflow: hidden; }
     .envb.on { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); } .cv { color: var(--muted); font-size: 10px; }
     .ib { align-self: center; height: 28px; padding: 0 9px; font: 600 12px var(--mono); margin-left: 6px; } .ib.on { color: var(--text); border-color: var(--line); background: var(--hover); } .ib { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
-    .crumb { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; min-width: 0; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+    .crumb { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px 8px; min-width: 0; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
     .rn0 { border-color: transparent; background: transparent; font-weight: 600; min-width: 120px; flex: 0 1 360px; } .rn0:hover, .rn0:focus { border-color: var(--border); background: var(--input-bg); }
-    .split-btn { display: inline-flex; } .split-btn > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .split-btn { display: inline-flex; } .split-btn > button:first-child:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .split-btn > .dd { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, #000 25%, transparent); padding: 0 7px; min-width: 0; }
     .bar .url { flex: 1; min-width: 120px; height: 34px; } .bar .send { height: 34px; } .bar .send button { height: 34px; } .bar .send button:first-child { min-width: 96px; font-size: 13px; }
     .meth { width: 112px; flex: none; height: 34px; } .meth ::ng-deep input { font: 700 12px var(--mono); height: 34px; }
@@ -1426,7 +1426,7 @@ export class ApiClient implements OnInit, OnDestroy {
   vgripDown(e: MouseEvent, split: HTMLElement) {
     e.preventDefault();
     const top = split.getBoundingClientRect().top, max = split.clientHeight - 98;
-    const move = (m: MouseEvent) => this.reqH.set(Math.max(90, Math.min(m.clientY - top - 2, max)));
+    const move = (m: MouseEvent) => this.reqH.set(Math.max(90, Math.min(m.clientY - top - 1, max)));
     const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setReqH(this.reqH()); };
     document.body.style.cursor = 'row-resize';
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);

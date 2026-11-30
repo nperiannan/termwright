@@ -9,6 +9,9 @@ import { Icon } from '../components/icon';
 import { ENV_COLORS, envFg, envList } from '../core/env';
 
 /** Confirm / input dialogs, context menu and toasts. */
+/** A row of a drop-down's list: a choice (idx = its option's index) or a group's heading (idx -1). */
+interface SelRow { label: string; idx: number; disabled: boolean; on: boolean; }
+
 @Component({
   selector: 'app-overlays',
   imports: [FormsModule, Autofocus, Icon],
@@ -98,6 +101,15 @@ import { ENV_COLORS, envFg, envList } from '../core/env';
         }
       </div>
     }
+    @if (selMenu(); as sm) {
+      <div class="sel-catcher" (mousedown)="closeSel()" (contextmenu)="closeSel(); $event.preventDefault()"></div>
+      <div class="sel-menu" role="listbox" [style.left.px]="sm.x" [style.top.px]="sm.y" [style.min-width.px]="sm.w" (mousedown)="$event.preventDefault()">
+        @for (r of sm.rows; track $index) {
+          @if (r.idx < 0) { <div class="grp">{{ r.label }}</div> }
+          @else { <div class="opt" role="option" [class.on]="r.idx === sm.hi" [class.dis]="r.disabled" [attr.aria-selected]="r.on" (mouseenter)="!r.disabled && hiSel(r.idx)" (click)="pickSel(r.idx)"><span class="ck">@if (r.on) { <app-icon name="check" [size]="12" /> }</span><span class="lb">{{ r.label }}</span></div> }
+        }
+      </div>
+    }
     <div class="toasts">
       @for (t of ui.toasts(); track t.id) {
         <div class="toast" [class]="t.level">
@@ -144,8 +156,108 @@ export class Overlays {
     effect(() => { if (this.ui.menu()) requestAnimationFrame(() => this.fitMenu()); });
     // a right-click menu is drawn the moment it opens, by this part of the page alone: it does not wait for
     // (or fail with) the rest of the window
-    const cdr = inject(ChangeDetectorRef);
+    const cdr = this.cdr;
     this.ui.drawMenuNow = () => { cdr.detectChanges(); this.fitMenu(); };
+    // every drop-down opens Termwright's own list instead of the system's (same look in every theme and on every OS)
+    document.addEventListener('mousedown', e => this.selDown(e), true);
+    document.addEventListener('keydown', e => this.selKey(e), true);
+    document.addEventListener('scroll', e => { if (this.selMenu() && !(e.target instanceof Element && e.target.closest('.sel-menu'))) this.closeSel(); }, true);
+    window.addEventListener('resize', () => this.closeSel());
+    window.addEventListener('blur', () => this.closeSel());
+  }
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  // ---- drop-downs: Termwright's list ----
+  protected readonly selMenu = signal<{ x: number; y: number; w: number; rows: SelRow[]; hi: number } | null>(null);
+  private selEl: HTMLSelectElement | null = null;
+  private selTarget(t: EventTarget | null): HTMLSelectElement | null {
+    const el = t instanceof HTMLSelectElement ? t : t instanceof Element ? t.closest('select') : null;
+    return el && !el.multiple && el.size <= 1 && !el.disabled && !el.classList.contains('native') ? el : null;
+  }
+  private selDown(e: MouseEvent) {
+    if (e.button !== 0) return;
+    const el = this.selTarget(e.target);
+    if (!el) return;
+    e.preventDefault();
+    if (this.selEl === el && this.selMenu()) { this.closeSel(); return; }
+    el.focus();
+    this.openSel(el);
+  }
+  private openSel(el: HTMLSelectElement) {
+    const rows: SelRow[] = [];
+    const add = (o: HTMLOptionElement, off = false) => { if (!o.hidden) rows.push({ label: o.label || o.text, idx: o.index, disabled: off || o.disabled, on: o.selected }); };
+    for (const c of Array.from(el.children)) {
+      if (c instanceof HTMLOptGroupElement) { rows.push({ label: c.label, idx: -1, disabled: true, on: false }); for (const o of Array.from(c.children)) if (o instanceof HTMLOptionElement) add(o, c.disabled); }
+      else if (c instanceof HTMLOptionElement) add(c);
+    }
+    if (!rows.some(r => r.idx >= 0)) return;
+    this.closeSel();
+    const r = el.getBoundingClientRect();
+    this.selEl = el; el.classList.add('sel-open');
+    this.selMenu.set({ x: r.left, y: r.bottom + 4, w: r.width, rows, hi: el.selectedIndex });
+    this.cdr.detectChanges();
+    const m = document.querySelector<HTMLElement>('app-overlays .sel-menu');
+    if (!m) return;
+    const h = m.offsetHeight, w = m.offsetWidth, pad = 8;
+    if (r.bottom + 4 + h > innerHeight - pad) m.style.top = (r.top - h - 4 >= pad ? r.top - h - 4 : Math.max(pad, innerHeight - h - pad)) + 'px';
+    if (r.left + w > innerWidth - pad) m.style.left = Math.max(pad, innerWidth - w - pad) + 'px';
+    m.querySelector('.opt.on')?.scrollIntoView({ block: 'nearest' });
+  }
+  protected closeSel() {
+    if (!this.selMenu()) return;
+    this.selEl?.classList.remove('sel-open'); this.selEl = null;
+    this.selMenu.set(null);
+  }
+  protected hiSel(idx: number) { const m = this.selMenu(); if (m && m.hi !== idx) this.selMenu.set({ ...m, hi: idx }); }
+  protected pickSel(idx: number) {
+    const el = this.selEl;
+    const o = el?.options[idx];
+    if (!el || !o || o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled)) return;
+    this.closeSel();
+    if (el.selectedIndex !== idx) {
+      el.selectedIndex = idx;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    el.focus();
+  }
+  private moveSel(d: number) {
+    const m = this.selMenu();
+    if (!m) return;
+    const ok = m.rows.filter(r => r.idx >= 0 && !r.disabled).map(r => r.idx);
+    if (!ok.length) return;
+    let p = ok.indexOf(m.hi);
+    p = p < 0 ? (d > 0 ? 0 : ok.length - 1) : Math.max(0, Math.min(ok.length - 1, p + d));
+    this.selMenu.set({ ...m, hi: ok[p] });
+    this.cdr.detectChanges();
+    document.querySelector('app-overlays .sel-menu .opt.on')?.scrollIntoView({ block: 'nearest' });
+  }
+  private selKey(e: KeyboardEvent) {
+    const m = this.selMenu();
+    if (!m) {
+      // a focused drop-down opens the list with Space, Enter or the arrow keys
+      const el = this.selTarget(e.target);
+      if (el && document.activeElement === el && !e.altKey && !e.metaKey && !e.ctrlKey && [' ', 'Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); this.openSel(el); }
+      return;
+    }
+    const stop = () => { e.preventDefault(); e.stopPropagation(); };
+    switch (e.key) {
+      case 'Escape': stop(); this.closeSel(); this.selEl?.focus(); return;
+      case 'Tab': this.closeSel(); return;
+      case 'ArrowDown': stop(); this.moveSel(1); return;
+      case 'ArrowUp': stop(); this.moveSel(-1); return;
+      case 'Home': case 'PageUp': stop(); this.moveSel(-1e6); return;
+      case 'End': case 'PageDown': stop(); this.moveSel(1e6); return;
+      case 'Enter': case ' ': stop(); this.pickSel(m.hi); return;
+    }
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // a letter jumps to the next choice that starts with it
+      stop();
+      const ok = m.rows.filter(r => r.idx >= 0 && !r.disabled), k = e.key.toLowerCase();
+      const from = ok.findIndex(r => r.idx === m.hi);
+      const hit = [...ok.slice(from + 1), ...ok.slice(0, from + 1)].find(r => r.label.trim().toLowerCase().startsWith(k));
+      if (hit) { this.selMenu.set({ ...m, hi: hit.idx }); this.cdr.detectChanges(); document.querySelector('app-overlays .sel-menu .opt.on')?.scrollIntoView({ block: 'nearest' }); }
+    }
   }
   /** The button names what it does: Create, Rename, Save… */
   okFor(title: string) {
