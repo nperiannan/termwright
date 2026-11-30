@@ -37,9 +37,11 @@ type Device struct {
 	FactsAt     string `json:"factsAt,omitempty"`  // when the model, serial number and base MAC were last read (or tried)
 	FactsBy     string `json:"factsBy,omitempty"`  // who read them: "server" or a member's name
 	FactsErr    string `json:"factsErr,omitempty"` // why the server's last reading failed
-	AddedBy     string `json:"addedBy"`
-	Added       string `json:"added"`
-	Updated     string `json:"updated"`
+	// Cloud: its ExtremeCloud IQ status as the team server read it (cloud.go); nil = not read
+	Cloud   *DeviceCloud `json:"cloud,omitempty"`
+	AddedBy string       `json:"addedBy"`
+	Added   string       `json:"added"`
+	Updated string       `json:"updated"`
 }
 
 // Pending is a device a member pushed, waiting for an owner or co-owner.
@@ -130,6 +132,7 @@ func tidy(d *Device) string {
 	d.MAC = discover.NormalizeMAC(d.MAC)
 	d.Serial, d.BaseMAC = clean(d.Serial, 80), discover.NormalizeMAC(d.BaseMAC)
 	d.FactsAt, d.FactsBy, d.FactsErr = "", "", "" // only the server and members' reports set these
+	d.Cloud = nil                                 // only the server sets it
 	if d.Protocol == "" {
 		d.Protocol = "SSH2"
 	}
@@ -206,6 +209,9 @@ func (s *Server) inventoryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/scan/stop", s.auth(s.stopScan))
 	mux.HandleFunc("POST /api/admin/logins", s.auth(s.saveLogins))
 	mux.HandleFunc("POST /api/admin/facts", s.auth(s.readFacts))
+	mux.HandleFunc("POST /api/admin/cloud", s.auth(s.saveCloud))
+	mux.HandleFunc("POST /api/admin/cloud/read", s.auth(s.readCloud))
+	mux.HandleFunc("POST /api/admin/cloud/test", s.auth(s.testCloud))
 	mux.HandleFunc("GET /admin", s.adminPage)
 	mux.HandleFunc("GET /admin/icon.svg", s.adminIcon)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -343,9 +349,12 @@ type AdminState struct {
 	SSOInvite string     `json:"ssoInvite,omitempty"` // an invite without the key, for single sign-on
 	// Logins the server reads device facts with (never the passwords), whether it reads them when devices
 	// are added, and its reading now.
-	Logins     []LoginView `json:"logins"`
-	FactsOnAdd bool        `json:"factsOnAdd"`
-	Facts      FactsRun    `json:"facts"`
+	Logins     []LoginView     `json:"logins"`
+	FactsOnAdd bool            `json:"factsOnAdd"`
+	Facts      FactsRun        `json:"facts"`
+	Cloud      CloudSettings   `json:"cloud"`      // the cloud environments and when they are read
+	CloudRun   FactsRun        `json:"cloudRun"`   // the cloud status reading now
+	TypeLogins []TypeLoginView `json:"typeLogins"` // the server's logins for other device types
 }
 
 // SSOView is the single sign-on setup as the admin page shows it.
@@ -379,7 +388,7 @@ func (s *Server) adminState(w http.ResponseWriter, r *http.Request, me *memberRe
 	stat := s.statusFor(me)
 	stat.Notes = []Note{}
 	st := AdminState{Team: t, Inventory: inv, Pending: p, Activity: act, Me: me.ID, Invite: link, Status: stat,
-		Logins: s.loginViews(), FactsOnAdd: !s.st.NoFactsOnAdd, Facts: s.facts}
+		Logins: s.loginViews(), FactsOnAdd: !s.st.NoFactsOnAdd, Facts: s.facts, Cloud: s.cloudSettings(), CloudRun: s.cloud, TypeLogins: s.typeLoginViews()}
 	if me.Role == RoleOwner {
 		st.SSO = &SSOView{}
 		if c := s.st.SSO; c != nil {
@@ -444,6 +453,9 @@ func (s *Server) saveDevices(w http.ResponseWriter, r *http.Request, me *memberR
 				d.Model = cur.Model
 			}
 			d.Serial, d.BaseMAC, d.FactsAt, d.FactsBy, d.FactsErr = cur.Serial, cur.BaseMAC, cur.FactsAt, cur.FactsBy, cur.FactsErr
+			if d.Host == cur.Host && d.Port == cur.Port && d.Protocol == cur.Protocol && d.DeviceType == cur.DeviceType {
+				d.Cloud = cur.Cloud // another address or device type: read again
+			}
 			*cur = d
 			changed++
 		}
@@ -463,6 +475,9 @@ func (s *Server) saveDevices(w http.ResponseWriter, r *http.Request, me *memberR
 	}
 	if len(newIDs) > 0 && !s.st.NoFactsOnAdd {
 		s.startFacts(newIDs, false)
+	}
+	if len(newIDs) > 0 && s.st.CloudOnAdd {
+		s.startCloud(newIDs, "")
 	}
 	writeJSON(w, 200, map[string]int{"added": added, "changed": changed, "skipped": skipped})
 }

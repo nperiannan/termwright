@@ -38,6 +38,11 @@ func TestAdminUIServe(t *testing.T) {
 		d.ID = fmt.Sprintf("d%d", i)
 		s.st.Inventory = append(s.st.Inventory, &d)
 	}
+	// the cloud status of three switches, and a login for another device type
+	s.st.Inventory[0].Cloud = &DeviceCloud{State: "connected", Server: "dl2r1.qa.xcloudiq.com", At: at, LastConnected: at}
+	s.st.Inventory[1].Cloud = &DeviceCloud{State: "disconnected", Server: "dl3r2.qa.xcloudiq.com", At: at, LastConnected: time.Now().Add(-26 * time.Hour).UTC().Format(time.RFC3339)}
+	s.st.Inventory[2].Cloud = &DeviceCloud{State: "off", At: at}
+	s.st.TypeLogins = []TypeLogin{{ID: "t1", Types: "ArubaOS-CX", User: "admin", Password: "x"}}
 	s.mu.Unlock()
 	fmt.Printf("URL %s/admin COOKIE %s\n", ts.URL, cookieName)
 	var n int

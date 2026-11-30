@@ -1611,7 +1611,7 @@ const ru: Record<string, string> = {
   '{0} lines': 'строк: {0}',
   'Clipboard': 'Буфер обмена',
   'Select output in the terminal first': 'Сначала выделите вывод в терминале',
-  'The clipboard is empty': 'Буфер обмена пуст',
+  'The clipboard is empty': 'Буфер обмена пуст', 'cURL applied to the request': 'cURL применён к запросу',
   'Up to 4 pictures in a message': 'Не больше 4 картинок в сообщении',
   'Explain the output': 'Объясни вывод',
   'What does this show? Is something wrong?': 'Что здесь показано? Что-то не так?',

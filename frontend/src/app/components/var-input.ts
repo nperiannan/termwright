@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { Backend } from '../core/backend';
 import { MenuItem, Ui } from '../core/ui.service';
 import { tr } from '../core/i18n';
@@ -12,7 +12,7 @@ import { VarHover } from '../core/var-hover.service';
   template: `
     <div class="vi" (mouseleave)="leave()">
       <div class="hl" #hl aria-hidden="true">@for (p of parts(); track $index) { @if (p.pv) { <span [class]="p.ok ? 'pv ok' : 'pv no'">{{ p.t }}</span> } @else if (p.v) { <span [class]="p.ok ? 'ok' : 'no'">{{ p.t }}</span> } @else { <span>{{ p.t }}</span> } }&nbsp;</div>
-      <input #box [value]="value()" (mousemove)="hover($event)" (input)="changed($any($event.target).value)" (scroll)="sync()" (keyup)="sync()" (click)="sync()" (keydown.enter)="enter.emit()" (contextmenu)="menu($event)"
+      <input #box [value]="text()" (mousemove)="hover($event)" (input)="changed($any($event.target).value)" (scroll)="sync()" (keyup)="sync()" (click)="sync()" (keydown.enter)="enter.emit()" (contextmenu)="menu($event)"
         [placeholder]="placeholder()" spellcheck="false" autocomplete="off" translate="no" [attr.aria-label]="label() || placeholder()" [title]="pop() ? '' : tip()" />
       @if (pop(); as p) {
         <div class="vpop" [style.left.px]="p.x" (mouseenter)="stay()" (mouseleave)="leave()" (mousedown)="$event.stopPropagation()">
@@ -51,6 +51,9 @@ import { VarHover } from '../core/var-hover.service';
 })
 export class VarInput {
   readonly value = input('');
+  /** What is in the box: follows `value`, and is set at once when you type, so the coloured text under the box is drawn in the same moment (no wait for the page to catch up). */
+  protected readonly text = linkedSignal(() => this.value());
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly placeholder = input('');
   readonly label = input('');
   /** Names that have a value. */
@@ -65,7 +68,7 @@ export class VarInput {
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
   private readonly hl = viewChild<ElementRef<HTMLElement>>('hl');
   parts() {
-    const s = this.value() ?? '', out: { t: string; v: boolean; ok: boolean; pv?: boolean }[] = [], re = /\{\{\s*([^{}]+?)\s*\}\}/g;
+    const s = this.text() ?? '', out: { t: string; v: boolean; ok: boolean; pv?: boolean }[] = [], re = /\{\{\s*([^{}]+?)\s*\}\}/g;
     const pvs = this.pathVars(), pv = new Map((pvs ?? []).map(p => [p.key, p.value]));
     // where the path is: after scheme://host, before ? or #
     const sch = s.indexOf('://'), pathAt = sch >= 0 ? (s.indexOf('/', sch + 3) < 0 ? s.length : s.indexOf('/', sch + 3)) : 0;
@@ -152,6 +155,6 @@ export class VarInput {
     try { await this.vh.setter(p.name, p.edit); this.pop.set(null); } finally { this.saving = false; }
   }
   tip() { const bad = this.parts().filter(p => p.v && !p.ok).map(p => p.t); return bad.length ? 'No value for ' + bad.join(', ') : ''; }
-  changed(v: string) { this.valueChange.emit(v); queueMicrotask(() => this.sync()); }
+  changed(v: string) { this.text.set(v); this.cdr.detectChanges(); this.sync(); this.valueChange.emit(v); queueMicrotask(() => this.sync()); }
   sync() { const b = this.box()?.nativeElement, h = this.hl()?.nativeElement; if (b && h) h.scrollLeft = b.scrollLeft; }
 }

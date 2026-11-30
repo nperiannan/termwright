@@ -4,6 +4,21 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+## 0.48.0 (2026-11-30)
+
+The **team server tells everyone which cloud each switch is connected to** - Cloud connector checks per device type (EXOS / Switch Engine and VOSS / Fabric Engine to start with, any other technology added with a command and two patterns), shown in the Session Manager and on the admin page - and an **API Client** that can **Cancel** a waiting request, draws what you type at once and lets you edit and paste cURL.
+
+### Teams: cloud connector status
+
+- Teams: **cloud connector status**. The team server reads which cloud each device is connected to with **Cloud connector checks**, set per device type on its admin page (Discover): a command, a pattern whose ( ) group is the cloud server, and a pattern found when it is connected - like Device Facts in Termwright. It starts with checks for EXOS / Switch Engine (`show iqagent`: XIQ Address, Status *CONNECTED TO XIQ*) and VOSS / Fabric Engine (`show application iqagent`: Server Address, Agent Oper State *connected*), which you can change or remove; add one for any other technology. *Edit* has a test: run the command on a device or paste its output, see the lines it matches, and select text to make a pattern. **Device logins** can now be added for any device type. Every member sees the result: a cloud after the device's name in the Session Manager (green connected, amber set to a server but not connected, grey not onboarded) and a *Cloud* section in its hover card with the server, *Last connected* and when it was read. It is read when someone opens or reserves a device (they get a notice: *5520-48T-1 is connected to dl2r1.qa.xcloudiq.com*), every 60 minutes (or as set) and with *Read Cloud Status Now*; the admin page's Inventory has a *Cloud* column and filters per server, *Not connected*, *Not onboarded* and *Not read*. Needs the team server updated to this version.
+
+### API Client
+
+- API Client: **Cancel**. While a request waits, Send becomes *Cancel* (and the empty answer shows a moving bar, the seconds waited and a Cancel button); a request to a device that does not answer no longer holds the window until the timeout. The request stops at once and the answer says *cancelled*.
+- API Client: typing in the URL box (and in other {{variable}} boxes) is drawn the moment you type, and a right-click menu is drawn the moment you click, instead of waiting for the page to catch up (the text could show seconds late, or not at all in a screenshot).
+- API Client: the *Code → cURL* box can be edited, and **Paste cURL** (or pasting into the box) turns a cURL command into the open request - method, URL, headers and body - keeping its name and place in its collection; *Apply to request* uses an edited command.
+- API Client: the collections and folders you opened in the side panel stay open the next time you start Termwright.
+
 ## 0.47.0 (2026-11-29)
 
 A bigger **API Client** (response tools, tests written by the AI, a folding side panel, variables you can see and change on hover), **Fabric Engine switches in NetBench that take the model you pick** and ask before starting on a host without KVM, a **Session Manager that folds away** on wide tabs, **Reset to default settings** on the Welcome screen, and **Amber** and **Coral** folder colours.

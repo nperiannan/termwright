@@ -24,6 +24,28 @@ Teams are **optional**. Without one, Termwright works exactly as before and send
 
 Passwords, usernames, keys, session files and terminal output are **never** sent: everyone logs in to the team's devices with their own login, kept on their own computer. The only logins on the team server are the **Device logins** an owner or co-owner sets on Discover, which the server itself uses to read model, serial number and MAC; members never get them.
 
+## Cloud connector status
+
+The team server can tell everyone which cloud each device is connected to (ExtremeCloud IQ, or any other) and whether it is connected now. It logs in with the **Device logins** (Discover), runs the command of the device type's **Cloud connector check** and logs out; nothing changes on the device.
+
+**Cloud connector checks** (Discover, owner and co-owners) work like Device Facts in Termwright, one per device type:
+
+| Field | Example (EXOS / Switch Engine) |
+|---|---|
+| Device types | `EXOS, Switch Engine` - a device whose device type contains one of them |
+| Command | `show iqagent` |
+| Paging off | `disable clipaging` |
+| Cloud server | `^\s*XIQ Address\s+(\S+)` - its first ( ) group is the server |
+| Connected when | `^\s*Status\s+CONNECTED TO XIQ\s*$` - found only when connected |
+
+A team starts with this check and one for VOSS / Fabric Engine (`show application iqagent`: *Server Address*, and *Agent Oper State* `connected`); change them, remove them (*Back to the defaults* restores them) or **+ Add Check** for another technology. Patterns are regular expressions matched line by line, case does not matter. **Edit** has a test: **Run on Device** (or paste the command's output) shows the server and status it finds and marks the lines it matched; select the value in the output and choose **Use Selection as Cloud Server** or **Use Selection as Connected** to have the pattern made. A device with no server set is *not onboarded*.
+
+**Device logins** has **+ Add Login for a Device Type** for devices other than EXOS, VOSS and Cisco IOS (e.g. *ArubaOS-CX*). The logins stay on the team server; members never get them.
+
+**When it is read**: when a member opens or reserves a device (that member gets a notice such as *5520-48T-1 is connected to dl2r1.qa.xcloudiq.com* - one per device in half an hour; a device read in the last two minutes is not read again; none for the tabs everyone still has open when the server starts), two minutes after the server starts, every 60 minutes (*every … minutes*, 0 for never), optionally when devices are added, and with **Read Cloud Status Now** (Inventory) or **Read Cloud Status** for the selected devices.
+
+**Where it shows**: in every member's Session Manager (a cloud after the name and a *Cloud* section in the hover card: status, server, last connected, when read) and on the admin page's Inventory (*Cloud* column, which you can sort, and filters per server, *Not connected*, *Not onboarded* and *Not read*).
+
 ## The team inventory
 
 Every member's Session Manager shows a folder named after the team (e.g. *NET-LAB-B01*) with the team's devices. It follows the server: a device added, renamed, moved or deleted there shows up within seconds. The team decides a device's name, folder, address, port, protocol, device type and MAC address; your username, password, account, device type login and keys on it stay yours. A copy you make of a team device (Duplicate, Copy and Paste) is your own session. Leaving the team removes its folder; your own sessions are never touched.

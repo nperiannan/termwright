@@ -592,7 +592,11 @@ func Send(ctx context.Context, r Request, t *Target) Response {
 		req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 		resp, err := c.Do(req)
 		if err != nil {
-			res.Error = t.mask(err.Error())
+			if errors.Is(ctx.Err(), context.Canceled) {
+				res.Error = "cancelled"
+			} else {
+				res.Error = t.mask(err.Error())
+			}
 			res.Ms = time.Since(start).Milliseconds()
 			return res
 		}

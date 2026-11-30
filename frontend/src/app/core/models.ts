@@ -599,7 +599,7 @@ export interface HSpecOp { method: string; path: string; name: string; folder?: 
 export interface HSpecTag { tag: string; operations: number; }
 export interface HSpecView { spec: HSpec; text: string; ops: HSpecOp[]; err?: string; }
 export interface HLoadStats { done: number; total: number; errors: number; avg: number; min: number; max: number; p50: number; p95: number; p99: number; rps: number; codes: Record<string, number>; series: number[]; running: boolean; stopped?: boolean; firstErr?: string; }
-export interface HSendRequest { session?: string; env?: string; collection?: string; environment?: string; request: HRequest; vars?: Record<string, string>; timeout?: number; noRedirects?: boolean; confirmed?: boolean; }
+export interface HSendRequest { session?: string; env?: string; collection?: string; environment?: string; request: HRequest; vars?: Record<string, string>; timeout?: number; noRedirects?: boolean; confirmed?: boolean; sendId?: string; }
 export interface HRunStep { iteration: number; id: string; name: string; method: string; url: string; status: number; ms: number; tests?: HTestResult[]; error?: string; pass: boolean; }
 export interface HRunResult { steps: HRunStep[]; passed: number; failed: number; tests: number; ms: number; stopped?: boolean; }
 export interface HRunRequest { collection: string; session?: string; env?: string; environment?: string; requests?: string[]; folder?: string; iterations?: number; data?: string; delayMs?: number; stopOnFail?: boolean; confirmed?: boolean; }
