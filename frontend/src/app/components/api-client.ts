@@ -437,6 +437,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             }
           </div>
         </div>
+        @if (busy() || barBack()) { <div class="pbar" [class.back]="barBack()" aria-hidden="true"><i></i></div> }
         <div class="vgrip" (mousedown)="vgripDown($event, split)" (dblclick)="setReqH(0)" title="Drag to share the height between request and response (double-click: back to the usual)" role="separator" aria-orientation="horizontal"></div>
         <div class="card res">
           @if (kind() === 'ws') {
@@ -521,7 +522,6 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 }
               </div></div>
             }
-            @if (busy() && res()) { <div class="sbar"><i></i></div> }
             @if (res(); as r) {
               @if (r.error) { <div class="err">{{ r.error }}
                 @if (certErr(r.error) && st().verify !== 'off') { <div class="errfix"><button type="button" class="rb" (click)="sendNoVerify()">Send Without Checking the Certificate</button>
@@ -566,7 +566,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                 @if (!genBusy()) { <button type="button" class="rb ai" (click)="genTests()" [disabled]="aiBusy()"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z" /></svg><span>Generate Tests</span></button> }</div>
               @if (genNote()) { <div class="sub">{{ genNote() }} @if (!busy()) { <button type="button" class="rb" (click)="send()">Send to run them</button> } <a (click)="reqTab.set('scripts'); scriptTab.set('post')">Show the script</a></div> }
             }
-            @else if (busy()) { <div class="empty sending"><div class="sbar"><i></i></div>Sending {{ draft().req.method }} {{ shortUrl(draft().req.url) }}… {{ elapsed() }} s<br /><button type="button" class="rb" (click)="cancelSend()">Cancel</button></div> }
+            @else if (busy()) { <div class="empty sending">Sending {{ draft().req.method }} {{ shortUrl(draft().req.url) }}… {{ elapsed() }} s<br /><button type="button" class="rb" (click)="cancelSend()">Cancel</button></div> }
             @else { <div class="empty">Choose an API session or an environment, type a URL and press Send (or Enter).<br />Import a Postman collection or environment, an OpenAPI / Swagger document or cURL commands with Import.</div> }
           </div>
           }
@@ -854,8 +854,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .chip.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
     .chip.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
     .chip.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
-    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 8px; position: relative; }
-    .vgrip { position: absolute; left: 0; right: 0; height: 8px; margin-top: -8px; cursor: row-resize; z-index: 4; border-radius: 4px; grid-row: 2; align-self: start; }
+    .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(170px, 46%) 1fr; gap: 4px; position: relative; }
+    .vgrip { position: absolute; left: 0; right: 0; height: 8px; margin-top: -6px; cursor: row-resize; z-index: 4; border-radius: 4px; grid-row: 2; align-self: start; }
     .vgrip:hover, .vgrip:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
     .tabs { display: flex; gap: 2px; align-items: center; border-bottom: 1px solid var(--border); padding: 0 8px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
     .tabs > a { padding: 8px 9px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
@@ -904,9 +904,14 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .npop .kv { width: 100%; border-collapse: collapse; } .npop .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .npop .kv td:first-child { color: var(--muted); width: 120px; }
     .npop .bad { color: var(--danger, #f87171); }
     .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
-    .sbar { height: 3px; background: var(--line); border-radius: 2px; margin: 0 0 8px; overflow: hidden; position: relative; } .sbar i { position: absolute; top: 0; bottom: 0; width: 35%; background: var(--accent); border-radius: 2px; animation: sbar 1.1s ease-in-out infinite; }
-    @keyframes sbar { 0% { left: -35%; } 100% { left: 100%; } }
-    .sending { text-align: center; } .sending .sbar { max-width: 360px; margin: 0 auto 12px; } .sending .rb { margin-top: 8px; }
+    /* The request's progress, in the gap between the request and the answer: a denim sweep while it waits, swept back right to left when it is cancelled. */
+    .pbar { position: absolute; left: 6px; right: 6px; height: 3px; margin-top: -3.5px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--pb-b) 16%, transparent); --pb-a: #3d6fb6; --pb-b: #6fa3f5; }
+    .pbar i { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--pb-a) 35%, var(--pb-b)); box-shadow: 0 0 6px color-mix(in srgb, var(--pb-b) 55%, transparent); animation: pbar .8s cubic-bezier(.45, 0, .25, 1) infinite; }
+    .pbar.back i { left: 100%; background: linear-gradient(270deg, transparent, var(--pb-a) 35%, var(--pb-b)); animation: pbarBack .45s cubic-bezier(.5, 0, .75, 0) forwards; }
+    :host-context(.light) .pbar { --pb-a: #2c5aa0; --pb-b: #4a86e8; }
+    @keyframes pbar { 0% { left: -40%; } 100% { left: 100%; } }
+    @keyframes pbarBack { 0% { left: 100%; } 100% { left: -40%; } }
+    .sending { text-align: center; } .sending .rb { margin-top: 8px; }
     .bar .split-btn .pri.stop { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); border-right: 0; min-width: 70px; }
     textarea.out.curl { width: 100%; min-height: 220px; resize: vertical; background: transparent; color: inherit; border: 0; outline: 0; margin: 0; padding: 10px 14px; font: 12px/1.5 var(--mono); white-space: pre; box-sizing: border-box; }
     .lbar { height: 4px; background: var(--line); border-radius: 2px; margin: 8px 0; overflow: hidden; } .lbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
@@ -1268,7 +1273,14 @@ export class ApiClient implements OnInit, OnDestroy {
   private startWait() { this.elapsed.set(0); const t0 = Date.now(); clearInterval(this.elapsedT); this.elapsedT = setInterval(() => this.elapsed.set(Math.floor((Date.now() - t0) / 1000)), 500); }
   private stopWait() { clearInterval(this.elapsedT); this.sendId = ''; }
   /** Cancel: stops the request now (the window is free at once; the server may still get it). */
-  cancelSend() { const id = this.sendId; if (!id) return; void this.backend.httpCancel(id).catch(() => {}); }
+  /** Shows the progress bar sweeping back (right to left) for a moment after Cancel. */
+  readonly barBack = signal(false);
+  private barBackT?: ReturnType<typeof setTimeout>;
+  cancelSend() {
+    const id = this.sendId; if (!id) return;
+    this.barBack.set(true); clearTimeout(this.barBackT); this.barBackT = setTimeout(() => this.barBack.set(false), 460);
+    void this.backend.httpCancel(id).catch(() => {});
+  }
   readonly pretty = signal(true);
   /** The answer's body in plain black / white instead of colours (kept for this viewer). */
   readonly mono = signal(readMono());
@@ -1414,7 +1426,7 @@ export class ApiClient implements OnInit, OnDestroy {
   vgripDown(e: MouseEvent, split: HTMLElement) {
     e.preventDefault();
     const top = split.getBoundingClientRect().top, max = split.clientHeight - 98;
-    const move = (m: MouseEvent) => this.reqH.set(Math.max(90, Math.min(m.clientY - top - 4, max)));
+    const move = (m: MouseEvent) => this.reqH.set(Math.max(90, Math.min(m.clientY - top - 2, max)));
     const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setReqH(this.reqH()); };
     document.body.style.cursor = 'row-resize';
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
