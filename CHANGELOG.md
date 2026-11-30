@@ -4,6 +4,8 @@ All notable changes to Termwright. Each release on GitHub shows its section of t
 
 ## Unreleased
 
+## 0.48.0 (2026-11-30)
+
 The **team server tells everyone which cloud each switch is connected to** - Cloud connector checks per device type (EXOS / Switch Engine and VOSS / Fabric Engine to start with, any other technology added with a command and two patterns), shown in the Session Manager and on the admin page - and an **API Client** that can **Cancel** a waiting request, draws what you type at once and lets you edit and paste cURL.
 
 ### Teams: cloud connector status
