@@ -107,7 +107,7 @@ const PAGE_NAMES: Record<Page, string> = { general: 'General', folders: 'Files &
                   @for (l of languages; track l.code) { <option [value]="l.code" translate="no">{{ l.name }}</option> }
                 </select>
                 <div class="f"><label>Network map style</label>
-                  <select [ngModel]="s.mapLook || 'flow'" (ngModelChange)="s.mapLook = $event">
+                  <select name="mapLook" [ngModel]="s.mapLook || 'flow'" (ngModelChange)="s.mapLook = $event">
                     @for (l of looks; track l.id) { <option [value]="l.id">{{ l.label }}</option> }
                   </select>
                   <div class="hint">How the Network map is drawn. It can also be changed on the map itself.</div>
@@ -990,7 +990,7 @@ const PAGE_NAMES: Record<Page, string> = { general: 'General', folders: 'Files &
     .pv.light { background: #f6f7f9; color: #c9ced6; &::before { background: #e9ecf0; } &::after { background: #9aa3af; } }
     .pv.dark { background: #16181d; color: #3a3f48; &::before { background: #1e2127; } &::after { background: #6b7280; } }
     .pv.system { background: linear-gradient(110deg, #f6f7f9 50%, #16181d 50%); color: #8a919c; &::before { background: transparent; } &::after { background: #8a919c; } }
-    .seg.w2 { max-width: 300px; } .seg.w3 { max-width: 380px; }
+    .seg.w2, .seg.w3 { width: fit-content; max-width: 100%; }
     .pair .seg.w2 { max-width: none; }
   `],
 })
