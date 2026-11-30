@@ -44,7 +44,7 @@ func (a *App) httpTool(ctx context.Context, args map[string]any, ask netAsker) (
 			fmt.Fprintf(&b, "%s  %s  every %d min  enabled=%v  %s\n", m.ID, m.Name, m.Every, m.Enabled, st)
 		}
 		if b.Len() == 0 {
-			return "No monitors (API Client → Monitors).", nil
+			return "No monitors (Beacon → Monitors).", nil
 		}
 		return b.String(), nil
 	case "run_monitor":

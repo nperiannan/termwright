@@ -35,7 +35,7 @@ var Prefs = []Pref{
 
 	{"showSessionManager", "Session Manager shown", "Layout"}, {"sessionManagerRight", "Session Manager on the right", "Layout"},
 	{"autoHideSessions", "Fold the Session Manager on NetBench, API, Syslog and SNMP tabs", "Layout"},
-	{"autoHideSessionsIdle", "Hide the Session Manager 10 seconds after you leave it", "Layout"},
+	{"autoHideSessionsIdle", "Hide the Session Manager when it is not used for 10 seconds", "Layout"},
 	{"showHomeCards", "Favourites and Recent cards on the start page", "Layout"},
 	{"showButtonBar", "Button bar shown", "Layout"}, {"showCommandWindow", "Command Window shown", "Layout"},
 	{"showConnectBar", "Connect bar shown", "Layout"}, {"inWindowMenu", "Menu bar inside the window", "Layout"},

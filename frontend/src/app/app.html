@@ -59,8 +59,7 @@
 
 <div class="main" [class.tree-right]="settings()?.sessionManagerRight">
   @if (settings()?.showSessionManager) {
-    <aside class="tree" [class.folded]="treeFolded()" [style.width.px]="treeFolded() ? 0 : treeWidth()" [attr.inert]="treeFolded() ? '' : null"
-      (pointerenter)="treeActive()" (pointerdown)="treeActive()" (wheel)="treeActive()" (keydown)="treeActive()" (focusin)="treeActive()" (pointerleave)="treeAway()"><app-session-tree /></aside>
+    <aside class="tree" [class.folded]="treeFolded()" [class.dragging]="treeDrag()" [style.width.px]="treeFolded() ? 0 : treeWidth()" [style.--tw.px]="treeWidth()" [attr.inert]="treeFolded() ? '' : null"><app-session-tree /></aside>
     @if (treeFolded()) {
       <button type="button" class="tree-rail" title="Show the Session Manager" (click)="treePeek.set(true); treeActive()">
         <app-icon name="tree" /><span>Sessions</span></button>

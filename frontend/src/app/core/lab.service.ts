@@ -101,8 +101,11 @@ export class LabService {
     return host === '127.0.0.1' && port ? this.byPort().get(port) : undefined;
   }
 
+  /** Actions on their way: `busy` stays on until the last one ends (two can overlap: start one switch, stop another). */
+  private busyN = 0;
+  private hold(on: boolean) { this.busyN = Math.max(0, this.busyN + (on ? 1 : -1)); this.busy.set(this.busyN > 0); }
   private async run(f: () => Promise<LabView>, ok?: string): Promise<boolean> {
-    this.busy.set(true);
+    this.hold(true);
     try {
       const v = await f();
       (v?.kind === 'emu' ? this.emu : this.sim).set(v);
@@ -112,7 +115,7 @@ export class LabService {
       this.ui.error(errText(e));
       await this.refresh();
       return false;
-    } finally { this.busy.set(false); this.schedule(); }
+    } finally { this.hold(false); this.schedule(); }
   }
   private get e() { return this.kind() === 'emu'; }
 
@@ -199,9 +202,9 @@ export class LabService {
   removePack() { return this.run(() => this.backend.labPackRemove(), 'Device pack removed'); }
   // emulated lab: hosts and images
   async checkHost(session: string) {
-    this.busy.set(true);
+    this.hold(true);
     try { const h = await this.backend.emuCheckHost(session); this.emu.set(await this.backend.emuState()); return h; }
-    catch (e) { this.ui.error(errText(e)); return null; } finally { this.busy.set(false); }
+    catch (e) { this.ui.error(errText(e)); return null; } finally { this.hold(false); }
   }
   /** A host to set up when the Lab window opens (from the wizard). */
   readonly setupFor = signal('');

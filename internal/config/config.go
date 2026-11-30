@@ -234,7 +234,7 @@ type Settings struct {
 	SFTPFollowUser       bool                 `json:"sftpFollowUser"`           // SFTP tabs browse as the terminal's user (root via sudo)
 	SessionManagerRight  bool                 `json:"sessionManagerRight"`      // Session Manager on the right side of the window
 	AutoHideSessions     bool                 `json:"autoHideSessions"`         // the Session Manager folds away while a NetBench, API, Syslog or SNMP tab is active (and comes back after)
-	AutoHideSessionsIdle bool                 `json:"autoHideSessionsIdle"`     // the Session Manager folds away 10 seconds after the pointer leaves it (its Sessions strip brings it back)
+	AutoHideSessionsIdle bool                 `json:"autoHideSessionsIdle"`     // the Session Manager folds away when it has not been used for 10 seconds (its Sessions strip brings it back)
 	ShowHomeCards        bool                 `json:"showHomeCards"`            // the Favourites / Recent cards on the start page (off by default: a plain start page)
 	VaultAddr            string               `json:"vaultAddr,omitempty"`      // HashiCorp Vault URL for vault:// references ("" = $VAULT_ADDR)
 	KeyPassphrases       []string             `json:"keyPassphrases,omitempty"` // key files whose passphrase is in the OS keychain (no secrets here)

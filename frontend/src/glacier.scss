@@ -86,6 +86,7 @@
   .main > .tree { margin: 0 2px 8px 0; border: 1px solid var(--g-edge) !important; border-radius: 14px; overflow: hidden;
     background: linear-gradient(180deg, var(--g-glass-2), var(--g-glass)); box-shadow: var(--g-lift); }
   .main.tree-right > .tree { margin: 0 0 8px 2px; }
+  .main > .tree.folded { margin-left: 0; margin-right: 0; border-width: 0 !important; }
   app-session-tree { background: transparent !important; }
   app-session-tree .sm-foot, app-session-tree .sec.all { border-color: var(--line) !important; }
   app-session-tree .row.sel { background: var(--g-sel) !important; box-shadow: 0 1px 0 var(--g-hi) inset, 0 0 0 1px var(--g-sel-edge); }

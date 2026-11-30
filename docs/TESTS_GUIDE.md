@@ -11,7 +11,7 @@ This guide takes you from a manual check on a switch to a suite that runs by its
 **Tests → Record a Device Test** (or **● Record a Device Test** in the Tests tab; **Record a Web Test (Playwright)** records a web app in a browser - see the [web testing guide](WEB_TESTING_GUIDE.md)) opens the recorder on the right: a red recording bar with **Pause**, **Discard** and **Save…**, the test's name, and **Setup / Steps / Cleanup** - where new steps go. Connect to the device and work as usual:
 
 - **commands** you type in terminal tabs (or send from the Send bar),
-- **requests** you send in the **API Client** (the status code becomes a first check),
+- **requests** you send in **Beacon** (the API client) (the status code becomes a first check),
 - **gets, walks and sets** in the **SNMP Browser** (a get's values become checks; a query on several devices gives one step per device).
 
 Commands that may hold a password, secret, community or key are not recorded. Drag the recorder's left edge to make it wider or narrower.

@@ -115,23 +115,35 @@ export class App implements OnInit {
   /** The user opened the folded Session Manager on a wide tab: it stays until another kind of tab is active. */
   readonly treePeek = signal(false);
   readonly treeFolded = computed(() => !!this.settings()?.showSessionManager && (
-    (!!this.settings()?.autoHideSessions && this.wideTab() && !this.treePeek()) || (!!this.settings()?.autoHideSessionsIdle && this.treeIdle())));
-  // ---- Auto-Hide After 10 Seconds (the Session Manager's ⋯ menu): it folds away 10 s after the pointer leaves it,
-  // unless you are typing in it or one of its menus is open; its Sessions strip brings it back ----
+    (!!this.settings()?.autoHideSessions && this.wideTab() && !this.treePeek()) || (this.autoIdle() && this.treeIdle())));
+  // ---- Auto-Hide After 10 Seconds (the Session Manager's ⋯ menu): it folds away when it has not been used for 10 s
+  // - whatever you do in the terminal or elsewhere in the window meanwhile, and also with the pointer resting on it.
+  // It stays while you type in its filter or one of its menus is open; its Sessions strip brings it back. ----
   readonly treeIdle = signal(false);
+  readonly treeDrag = signal(false);
   private treeIdleT?: ReturnType<typeof setTimeout>;
-  treeActive() { clearTimeout(this.treeIdleT); this.treeIdleT = undefined; if (this.treeIdle()) this.treeIdle.set(false); }
-  treeAway() {
-    clearTimeout(this.treeIdleT);
-    if (!this.settings()?.autoHideSessionsIdle) return;
+  private readonly autoIdle = computed(() => !!this.settings()?.autoHideSessionsIdle);
+  /** The Session Manager was used (or shown again): it is shown, and the 10 s start again. */
+  treeActive() {
+    if (this.treeIdle()) this.treeIdle.set(false);
+    clearTimeout(this.treeIdleT); this.treeIdleT = undefined;
+    if (!this.autoIdle()) return;
     this.treeIdleT = setTimeout(() => {
       const a = document.activeElement, typing = !!a?.closest('aside.tree') && a.matches('input, textarea, select, [contenteditable="true"]');
-      const busy = typing || !!this.ui.menu() || !!document.querySelector('aside.tree:hover');
-      if (busy) this.treeAway(); else if (this.settings()?.autoHideSessionsIdle) this.treeIdle.set(true);
+      if (typing || this.ui.menu()) this.treeActive(); else if (this.autoIdle()) this.treeIdle.set(true);
     }, 10000);
   }
-  /** Turned on (the pointer is on the menu, outside the Session Manager): the 10 s start now; turned off: shown again. */
-  private readonly treeIdleSetting = effect(() => { if (this.settings()?.autoHideSessionsIdle) untracked(() => this.treeAway()); else untracked(() => this.treeActive()); });
+  private treeSeen = 0;
+  /** Pointer, wheel, keys, focus and dragging in the Session Manager count as using it (at most twice a second). */
+  private readonly treeUse = (e: Event) => {
+    if (!this.autoIdle() || !(e.target instanceof Element) || !e.target.closest('aside.tree')) return;
+    const now = Date.now();
+    if (now - this.treeSeen < 500 && e.type !== 'pointerdown' && e.type !== 'keydown') return;
+    this.treeSeen = now; this.treeActive();
+  };
+  private readonly treeUseOn = (() => { for (const t of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin', 'dragover']) document.addEventListener(t, this.treeUse, { capture: true, passive: true }); })();
+  /** Turned on: the 10 s start now; turned off: shown again (only when the switch itself changes, not on other settings). */
+  private readonly treeIdleSetting = effect(() => { this.autoIdle(); untracked(() => this.treeActive()); });
   private readonly treePeekReset = effect(() => { if (!this.wideTab()) this.treePeek.set(false); });
   readonly cmdHeight = signal(this.loadNum('termwright.cmdHeight', 110));
   readonly findOpen = signal(false);
@@ -970,6 +982,7 @@ export class App implements OnInit {
     ev.preventDefault();
     const startX = ev.clientX, startY = ev.clientY;
     const w0 = this.treeWidth(), h0 = this.cmdHeight();
+    if (kind === 'tree') this.treeDrag.set(true); // follows the pointer at once (no fold animation while dragging)
     const move = (e: MouseEvent) => {
       const dx = this.settings()?.sessionManagerRight ? startX - e.clientX : e.clientX - startX; // dragging towards the work area widens it
       if (kind === 'tree') this.treeWidth.set(Math.max(160, Math.min(600, w0 + dx)));
@@ -978,6 +991,7 @@ export class App implements OnInit {
     const up = () => {
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
+      this.treeDrag.set(false);
       this.saveNum('termwright.treeWidth', this.treeWidth());
       this.saveNum('termwright.cmdHeight', this.cmdHeight());
     };

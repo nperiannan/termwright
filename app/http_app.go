@@ -570,11 +570,31 @@ type HTTPRunRequest struct {
 	StopOnFail bool `json:"stopOnFail,omitempty"`
 	// Confirmed: the person agreed to the changes on a production session.
 	Confirmed bool `json:"confirmed,omitempty"`
+	// RunID: when set, HTTPCancel(RunID) stops the run - the request on its way is cancelled, the rest are not sent.
+	RunID string `json:"runId,omitempty"`
 }
 
 // HTTPRun runs a collection's requests with their scripts and tests; each step is also sent as an "http:run" event.
+// With a RunID it can be stopped with HTTPCancel (the result has Stopped and the steps done so far).
 func (a *App) HTTPRun(r HTTPRunRequest) (apiclient.RunResult, error) {
-	return a.httpRun(a.ctx, r)
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if r.RunID != "" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		httpSendsMu.Lock()
+		httpSends[r.RunID] = cancel
+		httpSendsMu.Unlock()
+		defer func() {
+			httpSendsMu.Lock()
+			delete(httpSends, r.RunID)
+			httpSendsMu.Unlock()
+			cancel()
+		}()
+	}
+	return a.httpRun(ctx, r)
 }
 
 func (a *App) httpRun(ctx context.Context, r HTTPRunRequest) (apiclient.RunResult, error) {

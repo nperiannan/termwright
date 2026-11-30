@@ -146,13 +146,13 @@ Step by step with pictures: [Testing with Termwright](docs/TESTS_GUIDE.md) and t
 
 - **SNMP Browser**: v1, v2c and v3 against saved sessions, a MIB tree with the standard MIBs built in and vendor MIBs loaded from files, Walk, Table, Compare, Poll with a live chart, saved dashboards with alarms, Excel export, walk files and a simulator that answers like the device, Set, Send Trap, and a trap receiver
 - **Syslog server**: UDP, TCP and TLS, senders matched to saved sessions, search, severity filters, colour / notify / hide rules, files per sender, and a test sender
-- **REST API client** in the spirit of Postman: API sessions with their login in the credential store, request tabs, collections, environments and globals (Postman import and export), per-request authorization, `pm.*` scripts and tests with `setNextRequest`, a collection runner, a load test (p50/p95/p99, req/s), network and TLS details, AI-generated tests, saved examples with a mock server, monitors, JSON Schema checks, OpenAPI and cURL import, code export
+- **Beacon, the REST API client** in the spirit of Postman: API sessions with their login in the credential store, request tabs, collections, environments and globals (Postman import and export), per-request authorization, `pm.*` scripts and tests with `setNextRequest`, a collection runner, a load test (p50/p95/p99, req/s), network and TLS details, AI-generated tests, saved examples with a mock server, monitors, JSON Schema checks, OpenAPI and cURL import, code export
 - All three are tools for the AI assistant, MCP apps, the local REST API and Python
 
 | | |
 |---|---|
 | ![SNMP Browser](docs/screenshots/snmp-browser.png) <br/>*SNMP Browser: the MIB tree and a walk of the interface table* | ![SNMP polling](docs/screenshots/snmp-poll.png) <br/>*Polling counters with a live chart* |
-| ![Syslog server](docs/screenshots/syslog.png) <br/>*Syslog server: live messages, severities, rules and senders* | ![REST API client](docs/screenshots/api-client.png) <br/>*REST API client: a collection, an environment and the variables panel* |
+| ![Syslog server](docs/screenshots/syslog.png) <br/>*Syslog server: live messages, severities, rules and senders* | ![Beacon, the REST API client](docs/screenshots/api-client.png) <br/>*Beacon (REST API client): a collection, an environment and the variables panel* |
 
 ## Overview
 
@@ -194,7 +194,7 @@ Every change is in the [changelog](CHANGELOG.md).
 | Session management | Wake-on-LAN (also through a jump host); folders with defaults; favourites and recents; environments, with confirmation before multi-tab sends to production; reachability checks; bulk edit; workspaces; Quick Open; drag and drop. |
 | Syslog | A syslog server (UDP, TCP, TLS; RFC 3164 and 5424) with live view, senders matched to saved sessions, search, severity filters, colour / notify / hide rules and daily files, plus a test message sender; usable from the AI assistant, MCP apps, the local API and Python. |
 | Tests | Record tests while you work (terminal commands and REST requests, *Expect this* checks on selected output), run them on testbeds from the Tests tab with HTML and JUnit reports, edit them as YAML, and run them as generated Go tests (`go test`) in CI; usable from the AI assistant, MCP apps, the local API and Python. |
-| API client | A free REST client in the spirit of Postman: API sessions with API key, bearer, login-request, basic and OAuth 2.0 authentication (secrets in the credential store), `{{variables}}` with Postman-style environments and globals (import Postman environments), request tabs, per-request and per-collection authorization (bearer, basic, API key, digest, OAuth 1.0, OAuth 2.0 with every grant, Hawk, NTLM, AWS Signature), WebSocket and gRPC requests, request settings, collections as plain JSON files, `pm.*` tests and pre-request scripts with `setNextRequest` and `sendRequest`, a collection runner with data files, a console, import of Postman collections, OpenAPI / Swagger (YAML or JSON) and cURL, code export; usable from the AI assistant, MCP apps, the local API and Python. |
+| Beacon (API client) | A free REST client in the spirit of Postman: API sessions with API key, bearer, login-request, basic and OAuth 2.0 authentication (secrets in the credential store), `{{variables}}` with Postman-style environments and globals (import Postman environments), request tabs, per-request and per-collection authorization (bearer, basic, API key, digest, OAuth 1.0, OAuth 2.0 with every grant, Hawk, NTLM, AWS Signature), WebSocket and gRPC requests, request settings, collections as plain JSON files, `pm.*` tests and pre-request scripts with `setNextRequest` and `sendRequest`, a collection runner with data files, a console, import of Postman collections, OpenAPI / Swagger (YAML or JSON) and cURL, code export; usable from the AI assistant, MCP apps, the local API and Python. |
 | SNMP | SNMP Browser for v1, v2c and v3 (Get, Walk, Table, Set) with a MIB tree, the standard MIBs built in and vendor MIBs loaded from files, a trap receiver, credentials kept in the computer's credential store; usable from the AI assistant, MCP apps, the local API and Python. |
 | Discovery | Scans a network or range (up to /22): open ports, SSH and Telnet banners, web servers and certificates, SIP, SNMP v2c, DNS, MAC vendor. Each result shows its evidence, a guessed kind, a device type and *Connect ▾*; selected devices are added as sessions. Discovery never logs in. |
 | Emulated lab | QEMU/KVM on one or several Linux hosts: real images (qcow2, GNS3 appliances, a public catalogue, cloud images, Install from ISO), device packs with port layouts and personas, consoles and SSH sessions per device, cables within and between hosts, live moves, fast start, checkpoints, history with Revert, CPU sharing and limits; Linux PCs, L2 switches, hubs, lab servers (HTTP, FTP, TFTP, DHCP, RADIUS, DNS), a route generator (OSPF, BGP) and ESP32 microcontrollers. |
@@ -529,17 +529,17 @@ flowchart TB
   linkStyle 14 stroke:#f0883e,stroke-width:2px
 ```
 
-- **Record, then run.** Commands typed in terminal tabs, API Client requests and SNMP queries become steps; each check is tried on what the device showed before the test is saved. The **test runner** sends the steps through the same logins as the terminals, drives web pages with **Playwright** (Node.js and Chromium on this computer) and writes HTML, PDF and JUnit reports with each step's expected and found values.
+- **Record, then run.** Commands typed in terminal tabs, Beacon (API client) requests and SNMP queries become steps; each check is tried on what the device showed before the test is saved. The **test runner** sends the steps through the same logins as the terminals, drives web pages with **Playwright** (Node.js and Chromium on this computer) and writes HTML, PDF and JUnit reports with each step's expected and found values.
 - **The tests folder is plain files** - YAML tests, procedures, testbeds, templates and bookings - so a team shares it with Git. qTest, Jira and Teams / e-mail get the results when you set them up.
 - **Exported suites run without Termwright**: Python or Go code with their own device library, or the YAML with **twrun**. They read the devices from `inventory.yaml` and the passwords from the environment, the keychain or a prompt - never from the suite - so CI runs them anywhere.
 
-### API Client
+### Beacon (API client)
 
 ```mermaid
 flowchart LR
   subgraph PC["Your computer - Termwright"]
     direction TB
-    AUI["API Client<br/>requests, collections, environments,<br/>auth, scripts, code snippets, history"]
+    AUI["Beacon (API client)<br/>requests, collections, environments,<br/>auth, scripts, code snippets, history"]
     AGo["Go backend<br/>variables, login / OAuth2 tokens,<br/>pre-request and test scripts (JavaScript)"]
     Mock["Mock servers<br/>a collection's saved examples"]
     Mon["Monitors<br/>collections on a schedule"]

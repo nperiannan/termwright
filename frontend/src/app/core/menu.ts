@@ -62,7 +62,7 @@ export function menuBar(isMac: boolean): { title: string; items: MenuDef[] }[] {
       { label: 'SNMP Browser', action: 'snmp-browser' }, { label: 'Trap Receiver', action: 'snmp-traps' }, { sep: true },
       { label: 'Load MIB Files...', action: 'snmp-load-mib' },
     ] },
-    { title: 'API', items: [
+    { title: 'Beacon', items: [
       { label: 'API Client', action: 'api-client' }, { label: 'New API Session...', action: 'api-new-session' }, { sep: true },
       { label: 'Import Postman, OpenAPI or cURL...', action: 'api-import' },
     ] },

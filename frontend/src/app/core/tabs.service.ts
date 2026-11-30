@@ -7,6 +7,7 @@ import { Backend, SftpMode, errText } from './backend';
 import { RemoteKind, RemoteTarget, connectionsCommand, machineOf, nodeAt, parseConnections, sshPathFor } from './remote-guard';
 import { AlertEvent, DeviceFacts, RemoteInfo, Session, TabInfo, Transfer, isRemoteDesktop, unescape } from './models';
 import { Ui } from './ui.service';
+import { ApiContext } from './api-context.service';
 import { TeamStatusService } from './team-status.service';
 import { Wol } from './wol.service';
 import { envOf, envProtected } from './env';
@@ -98,6 +99,7 @@ export class Tabs {
   private injector = inject(Injector);
   private backend = inject(Backend);
   private ui = inject(Ui);
+  private apiCtx = inject(ApiContext);
   private wol = inject(Wol);
 
   readonly tabs = signal<TabView[]>([]);
@@ -830,13 +832,13 @@ export class Tabs {
     this.activeId.set(tv.id);
   }
 
-  /** The API client: one tab per API session (path '' = the plain client, which picks a session). */
+  /** Beacon, the API client: one tab per API session (path '' = the plain client, which picks a session). */
   async openApi(path = '', name = '') {
     const id = 'api-' + (path || 'client');
     const open = this.tabs().find(t => t.id === id) || (!path ? this.tabs().find(t => t.kind === 'api') : undefined);
     if (open) { this.activeId.set(open.id); return; }
     const s = await this.backend.newSessionDefaults();
-    const title = 'API' + (name ? ': ' + name : ' Client');
+    const title = 'Beacon' + (name ? ': ' + name : '');
     const tv: TabView = {
       id, title: '{ } ' + title, state: 'connected', message: '', info: title,
       session: { ...s, name: title, path: '' }, logFile: '', cols: 0, rows: 0, locked: false, kind: 'api', parentId: '', home: '', recording: false,
@@ -969,6 +971,11 @@ export class Tabs {
       await this.backend.closeRemote(id).catch(() => {});
     } else if (t.kind === 'sftp') {
       await this.backend.sftpClose(id).catch(() => {});
+    } else if (t.kind === 'api') {
+      // requests with changes that are not saved would be lost with the tab
+      const names = this.apiCtx.unsaved.get(id)?.() ?? [];
+      if (names.length && !(await this.ui.choose(tr('Close Beacon?'), tr('These requests have changes that are not saved. They are lost when the tab closes.'), names,
+        [{ label: tr('Close Without Saving'), value: 'close', danger: true }], true))) return;
     } else if (t.state === 'connected' && s?.confirmClose && t.kind !== 'lab') {
       const ok = await this.ui.confirm('Close Tab', `Disconnect from "${t.title}"?`, 'Disconnect');
       if (!ok) return;

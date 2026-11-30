@@ -71,7 +71,7 @@ func browserGrant(ctx context.Context, a *ReqAuth, t *Target, c *http.Client, tu
 		return "", 0, errors.New("OAuth 2.0: the authorization URL is needed for this grant")
 	}
 	if t.Browse == nil {
-		return "", 0, errors.New("OAuth 2.0: this grant signs in in a browser, which is not available here; get the token in the API Client, or use an access token")
+		return "", 0, errors.New("OAuth 2.0: this grant signs in in a browser, which is not available here; get the token in Beacon (the API client), or use an access token")
 	}
 	redir := v(a.RedirectURI)
 	if redir == "" {

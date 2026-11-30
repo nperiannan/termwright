@@ -16,16 +16,23 @@
       &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } } }
 }
 .main { flex: 1; display: flex; min-height: 0; }
-.tree { flex: none; min-width: 0; border-right: 1px solid var(--border); overflow: hidden; transition: width .2s ease; }
-.tree.folded { border-right-width: 0; }
-@media (prefers-reduced-motion: reduce) { .tree { transition: none; } }
+/* The Session Manager folds away and comes back smoothly: it keeps its own width while its frame closes over it
+   (rows are not squeezed), and fades. */
+.tree { flex: none; min-width: 0; border-right: 1px solid var(--border); overflow: hidden;
+  transition: width .5s cubic-bezier(.4, 0, .2, 1), opacity .4s ease, margin .5s cubic-bezier(.4, 0, .2, 1);
+  > app-session-tree { width: var(--tw, 100%); min-width: var(--tw, 0); } }
+.tree.folded { border-right-width: 0; opacity: 0; }
+.tree.dragging { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tree { transition: none; } .tree-rail { animation: none !important; } }
 .main.tree-right { flex-direction: row-reverse; .tree { border-right: 0; border-left: 1px solid var(--border); }
   .tree-rail { border-right: 0; border-left: 1px solid var(--border); } }
 /* shown in place of a hidden Session Manager, on its side */
 .tree-rail { flex: none; width: 26px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0;
   border: 0; border-right: 1px solid var(--border); border-radius: 0; background: var(--panel, var(--bg)); color: var(--muted); cursor: pointer; height: auto;
   span { writing-mode: vertical-rl; font-size: calc(11px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-  &:hover { color: var(--text); background: var(--hover); } }
+  &:hover { color: var(--text); background: var(--hover); }
+  overflow: hidden; animation: railin .45s cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes railin { from { width: 0; opacity: 0; } }
 .vsplit { width: 4px; cursor: col-resize; margin-left: -2px; z-index: 2; &:hover { background: var(--accent); } }
 .hsplit { height: 4px; cursor: row-resize; margin-bottom: -2px; z-index: 2; &:hover { background: var(--accent); } }
 .work { flex: 1; display: flex; flex-direction: column; min-width: 0; }

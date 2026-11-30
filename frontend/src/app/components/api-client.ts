@@ -211,16 +211,16 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       } @else {
       <div class="crumb">
         @if (draft().coll) { <span class="cc" translate="no">{{ collName(draft().coll) }}{{ draft().req.folder ? ' / ' + draft().req.folder : '' }} /</span> }
-        <input class="rn0" [ngModel]="draft().req.name" (ngModelChange)="setReq({ name: $event })" placeholder="Untitled Request" spellcheck="false" translate="no" aria-label="Request name" />
+        <input class="rn0" [ngModel]="draft().req.name" (ngModelChange)="setReq({ name: $event })" [attr.size]="nameSize()" placeholder="Untitled Request" spellcheck="false" translate="no" aria-label="Request name" />
         <span class="sp"></span>
         <span class="ctxl">
           <span class="sesw" title="API session: its base URL, login and variables are used. With none, the URL is sent as it is."><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg><app-session-select class="sess txt" [class.none]="!path()" [value]="path()" (changed)="choose($event)" [filter]="apiFilter" [allowNone]="true" noneLabel="No session (send the URL as it is)"
           placeholder="No session" title="Choose an API session" hint="Its base URL, login and variables are used. With none, the URL is sent as it is." emptyText="No API session yet: API → New API Session." /></span>
-          @if (path()) { <span class="dsep">·</span><button type="button" class="hl" (click)="valuesMenu($event)" title="Which values of the session's variables">{{ env() === 'production' ? 'Production' : sessEnvName() }} values<span class="cv">▾</span></button> }
+          @if (path()) { <span class="dsep">·</span><button type="button" class="hl vals" (click)="valuesMenu($event)" title="Which values of the session's variables"><span class="ht">{{ env() === 'production' ? 'Production' : sessEnvName() }} values</span><span class="cv">▾</span></button> }
           <span class="dsep">·</span>
         <button type="button" class="envb hl" (click)="envMenu($event)" [class.on]="!!envId()" title="Environment: its variables win over the session's">
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
-          <span translate="no">{{ envName() || 'No Environment' }}</span><span class="cv">▾</span></button>
+          <span class="ht" translate="no">{{ envName() || 'No Environment' }}</span><span class="cv">▾</span></button>
           <span class="dsep">·</span>
         <button type="button" class="ib hl" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in use: see and change their values, and where they come from" aria-label="Variables"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </span>
@@ -761,7 +761,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         }
         @if (runErr()) { <div class="err">{{ runErr() }}</div> }
         <div class="btns"><span class="sp"></span><button type="button" (click)="runColl.set(null)" [disabled]="running()">Close</button>
-          <button type="button" class="pri" (click)="doRun()" [disabled]="running()">{{ running() ? 'Running…' : '▶ Run' }}</button></div>
+          @if (running()) { <button type="button" class="rstop" (click)="stopRun()" title="Stops the run: the request on its way is cancelled, the rest are not sent">Stop</button> }
+          @else { <button type="button" class="pri" (click)="doRun()">▶ Run</button> }</div>
       </div></div>
     }
   </div>
@@ -834,6 +835,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     a.x.del { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); cursor: pointer; }
     a.x.del:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
     .bar button.pri, .btns button.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    .btns button.rstop { min-width: 84px; font-weight: 600; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); } .btns button.rstop:hover { background: color-mix(in srgb, var(--danger) 18%, transparent); border-color: var(--danger); }
     .bar button.pri:hover:not(:disabled), .btns button.pri:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
     .sess.none ::ng-deep .pick { border: 1px dashed var(--border); color: var(--muted); }
     .vseg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm, 5px); overflow: hidden; height: 28px;
@@ -841,12 +843,16 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
       button.on { background: var(--hover); color: var(--text); font-weight: 600; } }
     .svb { display: inline-flex; align-items: center; gap: 6px; }
     /* the name row reads as text: session, values, environment and variables are words you click; Save and ⋯ quiet icons */
-    .ctxl { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--muted); min-width: 0; }
-    .dsep { color: var(--faint); padding: 0 2px; }
-    .hl { height: 26px !important; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border: 0 !important; background: transparent !important; color: var(--text); font-weight: 500; border-radius: 5px; max-width: 240px; white-space: nowrap; overflow: hidden; }
+    .ctxl { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 2px; color: var(--muted); min-width: 0; }
+    .dsep { color: var(--faint); padding: 0 2px; flex: none; }
+    .hl { height: 26px !important; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border: 0 !important; background: transparent !important; color: var(--text); font-weight: 500; border-radius: 5px; max-width: 240px; white-space: nowrap; overflow: hidden; flex: 0 1 auto; min-width: 64px; }
+    /* when the row is short the collection gives way first, then the name box, then the values, then the session; the environment keeps its name */
+    .hl.vals { flex-shrink: 10; min-width: 52px; } .envb.hl { flex: none; max-width: 180px; }
+    .hl .ht { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .hl svg, .hl .cv { flex: none; }
     .hl:hover { background: var(--hover) !important; } .hl .cv { margin-left: 2px; }
-    .envb.hl { color: var(--muted); } .envb.hl.on { color: var(--ok); } .ib.hl { margin-left: 0; width: 28px; padding: 0; justify-content: center; color: var(--muted); } .ib.hl.on { color: var(--text); background: var(--hover) !important; }
-    .sesw { display: inline-flex; align-items: center; gap: 2px; padding-left: 6px; color: var(--muted); }
+    .envb.hl { color: var(--muted); } .envb.hl.on { color: var(--ok); } .ib.hl { margin-left: 0; width: 28px; min-width: 28px; flex: none; padding: 0; justify-content: center; color: var(--muted); } .ib.hl.on { color: var(--text); background: var(--hover) !important; }
+    .sesw { display: inline-flex; align-items: center; gap: 2px; padding-left: 6px; color: var(--muted); flex: 0 1 auto; min-width: 96px; } .sesw > svg { flex: none; }
+    .sess.txt { flex: 0 1 auto; min-width: 0; } .sess.txt ::ng-deep .pick { min-width: 0; overflow: hidden; } .sess.txt ::ng-deep .nm { min-width: 0; } .sess.txt ::ng-deep .fd { display: none; } .sess.txt ::ng-deep .cv { margin-left: 2px; flex: none; }
     .sess.txt ::ng-deep .pick { border: 0 !important; background: transparent !important; height: 26px; padding: 0 6px; color: var(--text); font-weight: 500; }
     .sess.txt ::ng-deep .pick:hover { background: var(--hover) !important; } .sess.txt.none ::ng-deep .pick { color: var(--muted); }
     .qi { flex: none; position: relative; width: 30px; height: 28px !important; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0 !important; background: transparent !important; color: var(--muted); border-radius: 6px; }
@@ -896,6 +902,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .rmeta .sep { color: var(--faint); }
     .stat { font-weight: 600; color: var(--ok); } .stat.wn { color: var(--warn); } .stat.bad { color: var(--danger); }
     .rtools { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+    .card.res { container-type: inline-size; }
+    @container (max-width: 940px) { .rtools .rb > span { display: none; } .rtools .rb { padding: 0 6px; } }
     .rb { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; font: 500 12px var(--font, inherit); border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); white-space: nowrap; cursor: pointer; }
     .rb:hover { background: var(--hover); color: var(--text); } .rb.on { background: var(--accent-soft); color: var(--accent); }
     .rb .mi { width: 16px; height: 16px; fill: currentColor; flex: none; } .rb .mc { width: 16px; height: 16px; fill: currentColor; margin: 0 -4px 0 -3px; }
@@ -967,8 +975,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .envb { align-self: center; height: 28px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap; overflow: hidden; }
     .envb.on { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); } .cv { color: var(--muted); font-size: 10px; }
     .ib { align-self: center; height: 28px; padding: 0 9px; font: 600 12px var(--mono); margin-left: 6px; } .ib.on { color: var(--text); border-color: var(--line); background: var(--hover); } .ib { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
-    .crumb { display: flex; align-items: center; gap: 8px; padding: 4px 6px 6px 8px; min-width: 0; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
-    .rn0 { border-color: transparent; background: transparent; font-weight: 600; min-width: 120px; flex: 0 1 360px; } .rn0:hover, .rn0:focus { border-color: var(--border); background: var(--input-bg); }
+    .crumb { display: flex; align-items: center; gap: 8px; padding: 4px 6px 6px 8px; min-width: 0; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 100000 auto; }
+    .rn0 { border-color: transparent; background: transparent; font-weight: 600; min-width: 110px; width: auto; flex: 0 1000 auto; } .rn0:hover, .rn0:focus { border-color: var(--border); background: var(--input-bg); }
     .split-btn { display: inline-flex; } .split-btn > button:first-child:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .split-btn > .dd { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, #000 25%, transparent); padding: 0 7px; min-width: 0; }
     .bar .url { flex: 1; min-width: 120px; height: 34px; } .bar .send { height: 34px; } .bar .send button { height: 34px; } .bar .send button:first-child { min-width: 96px; font-size: 13px; }
@@ -1112,13 +1120,13 @@ export class ApiClient implements OnInit, OnDestroy {
     const d = this.draft(), w = this.ws();
     if (w) { await this.backend.httpWsClose(w.id).catch(() => undefined); return; }
     if (this.busy() || !d.req.url.trim()) return;
-    this.wsBusy.set(true);
+    this.setWsBusy(d.key, true);
     const r = this.sendReq(), now = () => new Date().toISOString();
     try {
       let o;
       try { o = await this.backend.httpWsConnect(r); } catch (e) {
         if (!/production session/i.test(errText(e))) throw e;
-        if (!(await this.ui.confirm(tr('Connect to a Production API?'), tr('A WebSocket to {0} with the Production session {1}.', r.request.url, this.path()), tr('Connect'), true))) { this.wsBusy.set(false); return; }
+        if (!(await this.ui.confirm(tr('Connect to a Production API?'), tr('A WebSocket to {0} with the Production session {1}.', r.request.url, this.path()), tr('Connect'), true))) { this.setWsBusy(d.key, false); return; }
         o = await this.backend.httpWsConnect({ ...r, confirmed: true });
       }
       this.wsState.update(l => ({ ...l, [d.key]: { id: o.id, since: Date.now(), log: [] } }));
@@ -1129,7 +1137,7 @@ export class ApiClient implements OnInit, OnDestroy {
     } catch (e) {
       this.wsPush(d.key, { dir: 'error', text: errText(e), size: 0, at: now() });
     }
-    this.wsBusy.set(false);
+    this.setWsBusy(d.key, false);
   }
   async wsSend() {
     const w = this.ws(), text = this.draft().req.body?.raw ?? '';
@@ -1286,9 +1294,10 @@ export class ApiClient implements OnInit, OnDestroy {
   /** Requests on their way, by tab (its draft key): every tab sends, waits and is cancelled on its own, and the
    *  answer goes to the tab that sent it - another tab can send meanwhile. */
   readonly pending = signal<Record<number, { id: string; t0: number }>>({});
-  private readonly wsBusy = signal(false);
+  private readonly wsBusy = signal<Record<number, true>>({});
+  private setWsBusy(key: number, on: boolean) { this.wsBusy.update(m => { const n = { ...m }; if (on) n[key] = true; else delete n[key]; return n; }); }
   /** This tab is waiting (its request, or a WebSocket connecting). */
-  readonly busy = computed(() => this.wsBusy() || !!this.pending()[this.draft().key]);
+  readonly busy = computed(() => !!this.wsBusy()[this.draft().key] || !!this.pending()[this.draft().key]);
   isPending(key: number) { return !!this.pending()[key]; }
   private readonly now = signal(Date.now());
   private nowT?: ReturnType<typeof setInterval>;
@@ -1353,6 +1362,7 @@ export class ApiClient implements OnInit, OnDestroy {
     // the {{variable}} hover boxes of the variable fields read and set these
     effect(() => { const l = this.varList(), env = this.envName(); untracked(() => { this.vh.vars.set(l); this.vh.target.set(env ? 'environment ' + env : 'globals'); this.vh.setter = (n, v) => this.setVarValue(n, v); }); });
     effect(() => { if (this.visible()) this.apiCtx.get = this.ctxFn; });
+
     // the variables panel follows the rows of the request (its name row, the URL row, the request's tabs)
     effect(() => { if (this.varsOpen()) { this.reqH(); this.viewOn(); this.active(); requestAnimationFrame(() => this.alignVars()); } });
     effect(() => { this.draftKey(); untracked(() => this.genNote.set('')); });
@@ -1360,6 +1370,9 @@ export class ApiClient implements OnInit, OnDestroy {
   }
 
   async ngOnInit() {
+    // closing this API Client asks first when requests have changes that are not saved (see Tabs.close)
+    this.apiCtx.unsaved.set(this.tab().id, () => this.openTabs().map((t, i) => i === this.active() ? this.draft() : t)
+      .filter(d => d.dirty && (d.coll || d.req.url.trim())).map(d => d.req.name || d.req.method + ' ' + shortPath(d.req.url)));
     void this.loadExtras();
     if (!this.ui.tree()) this.ui.tree.set(await this.backend.getSessionTree().catch(() => null));
     const p = this.tab().apiSession || '';
@@ -1378,6 +1391,9 @@ export class ApiClient implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.offRun?.(); this.offMon?.(); this.offWs?.(); this.offLoad?.();
     if (this.apiCtx.get === this.ctxFn) this.apiCtx.get = null;
+    this.apiCtx.unsaved.delete(this.tab().id);
+    for (const p of Object.values(this.pending())) void this.backend.httpCancel(p.id).catch(() => undefined);
+    if (this.nowT) clearInterval(this.nowT);
     for (const w of Object.values(this.wsState())) void this.backend.httpWsClose(w.id).catch(() => undefined);
     if (this.tickTimer) clearInterval(this.tickTimer);
   }
@@ -1685,6 +1701,8 @@ export class ApiClient implements OnInit, OnDestroy {
     if (!r) return ev;
     return { preventDefault: () => ev.preventDefault(), stopPropagation: () => ev.stopPropagation(), clientX: r.left, clientY: r.bottom + 4 } as unknown as MouseEvent;
   }
+  /** The name box is as wide as the name (16 to 44 characters), so the session and environment beside it keep their room. */
+  readonly nameSize = computed(() => Math.max(16, Math.min(44, (this.draft().req.name || '').length + 2)));
   /** ⋯ beside Save: Save is the button itself, so the menu has the other ways. */
   moreMenu(ev: MouseEvent) {
     this.ui.showMenu(this.under(ev), [{ label: 'Save As…', icon: 'save-as-c', action: () => this.askSave() },
@@ -1956,9 +1974,13 @@ export class ApiClient implements OnInit, OnDestroy {
     const d = this.draft();
     const c = this.colls().find(x => x.id === d.coll);
     if (c && d.id) {
-      const reqs = c.requests.map(r => r.id === d.id ? { ...wire(d.req), id: d.id } : r);
-      await this.store({ ...c, requests: reqs });
-      this.draft.update(x => ({ ...x, dirty: false }));
+      const mine = { ...wire(d.req), id: d.id };
+      // a request that is no longer in its collection (deleted there meanwhile) is put back instead of being dropped
+      const reqs = c.requests.some(r => r.id === d.id) ? c.requests.map(r => r.id === d.id ? mine : r) : [...c.requests, mine];
+      if (!(await this.store({ ...c, requests: reqs }))) return; // not stored (the error was shown): it stays "not saved"
+      // the tab that was saved - another one may be open by now; changes typed while it was being stored stay "not saved"
+      const clean = (x: Draft): Draft => x.key === d.key && x.req === d.req ? { ...x, dirty: false } : x;
+      if (this.draft().key === d.key) this.draft.update(clean); else this.openTabs.update(l => l.map(clean));
       return;
     }
     this.askSave();
@@ -2270,11 +2292,15 @@ export class ApiClient implements OnInit, OnDestroy {
     this.runSteps.set([]); this.runRes.set(null); this.runErr.set('');
     this.runColl.set(c);
   }
+  /** The run on its way (for Stop). */
+  private runId = '';
+  stopRun() { if (this.runId) void this.backend.httpCancel(this.runId).catch(() => {}); }
   async doRun() {
     const c = this.runColl();
     if (!c) return;
     this.running.set(true); this.runSteps.set([]); this.runRes.set(null); this.runErr.set('');
-    const req = { collection: c.id, session: this.runSession || undefined, env: this.runEnv, environment: this.runEnvId || undefined, requests: this.runOnly.length ? this.runOnly : undefined, folder: this.runFolder || undefined,
+    this.runId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const req = { runId: this.runId, collection: c.id, session: this.runSession || undefined, env: this.runEnv, environment: this.runEnvId || undefined, requests: this.runOnly.length ? this.runOnly : undefined, folder: this.runFolder || undefined,
       iterations: Number(this.runIter) || 1, delayMs: Number(this.runDelay) || 0, stopOnFail: this.runStop, data: this.runData };
     try {
       let r: HRunResult;
@@ -2282,10 +2308,10 @@ export class ApiClient implements OnInit, OnDestroy {
       const prod = this.runEnv === 'production' || envOf(sess) === 'production';
       const changes = c.requests.some(x => !['GET', 'HEAD', 'OPTIONS'].includes(x.method) && (!this.runOnly.length || this.runOnly.includes(x.id ?? '')));
       if (prod && changes && !(await this.ui.confirm(tr('Run on Production?'), tr('{0} has requests that change the server (POST, PUT, PATCH, DELETE); they run on a Production session.', c.name), tr('Run'), true))) {
-        r = await this.backend.httpRun(req);
-      } else {
-        r = await this.backend.httpRun({ ...req, confirmed: prod && changes });
+        this.running.set(false); // declined: nothing runs
+        return;
       }
+      r = await this.backend.httpRun({ ...req, confirmed: prod && changes });
       this.runRes.set(r); this.runSteps.set(r.steps);
       void this.loadEnvs(); void this.loadColls();
     } catch (e) { this.runErr.set(errText(e)); }
@@ -2378,7 +2404,7 @@ export class ApiClient implements OnInit, OnDestroy {
     const dr = this.draft(), d = dr.req, r = this.res();
     if (!d.url.trim()) return null;
     const coll = this.colls().find(c => c.id === dr.coll);
-    const text = [`The API Client's open request: ${d.method} ${d.url}` + (d.name ? ` ("${d.name}")` : ''),
+    const text = [`The open request in Beacon (Termwright's API client): ${d.method} ${d.url}` + (d.name ? ` ("${d.name}")` : ''),
       dr.coll ? `Saved in collection ${coll?.name ?? dr.coll} (id ${dr.coll}), request id ${dr.id}${dr.dirty ? ' (with unsaved changes)' : ''}.` : 'Not saved in a collection.',
       this.envName() ? `Environment: ${this.envName()}.` : '', this.path() ? `API session: ${this.path()}.` : '',
       d.headers?.length ? 'Headers:\n' + d.headers.filter(h => !h.off && h.key).map(h => `${h.key}: ${/auth|token|key|secret|cookie/i.test(h.key) ? '•••' : h.value}`).join('\n') : '',

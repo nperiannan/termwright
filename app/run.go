@@ -303,7 +303,7 @@ func buildMenu(app *App, lang string) *menu.Menu {
 	snmpM.AddSeparator()
 	add(snmpM, "Load MIB Files...", "snmp-load-mib")
 
-	apiM := m.AddSubmenu(t("API"))
+	apiM := m.AddSubmenu(t("Beacon"))
 	add(apiM, "API Client", "api-client")
 	add(apiM, "New API Session...", "api-new-session")
 	apiM.AddSeparator()

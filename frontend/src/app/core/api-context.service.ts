@@ -5,4 +5,6 @@ import { Injectable } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class ApiContext {
   get: (() => { label: string; text: string } | null) | null = null;
+  /** Per API Client tab: the names of its requests with changes that are not saved (asked before the tab closes). */
+  readonly unsaved = new Map<string, () => string[]>();
 }

@@ -127,8 +127,8 @@ const PAGE_NAMES: Record<Page, string> = { general: 'General', folders: 'Files &
                 <div>
                   <label class="inline-check"><input type="checkbox" name="ahs" [ngModel]="!!s.autoHideSessions" (ngModelChange)="s.autoHideSessions = $event" /> Fold the Session Manager away while a NetBench, API, Syslog or SNMP tab is open</label>
                   <div class="hint">More room for those tabs. A Session Manager you have hidden stays hidden; one that is shown comes back on any other tab, and its Sessions strip opens it for as long as you stay on those tabs.</div>
-                  <label class="inline-check"><input type="checkbox" name="ahsi" [ngModel]="!!s.autoHideSessionsIdle" (ngModelChange)="s.autoHideSessionsIdle = $event" /> Hide the Session Manager 10 seconds after you leave it</label>
-                  <div class="hint">On any tab. Its Sessions strip brings it back; it stays while you type in it or one of its menus is open. Also in the Session Manager's ⋯ menu.</div>
+                  <label class="inline-check"><input type="checkbox" name="ahsi" [ngModel]="!!s.autoHideSessionsIdle" (ngModelChange)="s.autoHideSessionsIdle = $event" /> Hide the Session Manager when it has not been used for 10 seconds</label>
+                  <div class="hint">On any tab, whatever you do elsewhere in the window. Its Sessions strip brings it back; it stays while you type in its filter or one of its menus is open. Also in the Session Manager's ⋯ menu.</div>
                 </div></div>
                 <div class="f"><label>Start page cards</label>
                 <div>
@@ -1550,7 +1550,7 @@ export class OptionsDialog implements OnInit {
   ago(iso: string) { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; }
 
   /** Places that cannot be chosen, shown so they can be found. */
-  readonly fixedPaths = [{ k: 'history', label: 'Command history' }, { k: 'apiHistory', label: 'API Client history' }, { k: 'labHistory', label: 'Lab history' },
+  readonly fixedPaths = [{ k: 'history', label: 'Command history' }, { k: 'apiHistory', label: 'Beacon (API client) history' }, { k: 'labHistory', label: 'Lab history' },
     { k: 'testHistory', label: 'Test run history' }, { k: 'knownHosts', label: 'Known hosts (SSH)' }, { k: 'settings', label: 'Settings file' }, { k: 'data', label: 'Data folder' }];
   readonly paths = signal<Record<string, string>>({});
   loadPaths() { void this.backend.dataPaths().then(p => this.paths.set(p ?? {})).catch(() => {}); }

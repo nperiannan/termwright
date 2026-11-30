@@ -110,6 +110,7 @@ var menuRU = map[string]string{
 	"Trap Receiver":                           "Приём трапов",
 	"Load MIB Files...":                       "Загрузить файлы MIB...",
 	"API":                                     "API",
+	"Beacon":                                  "Beacon",
 	"API Client":                              "API-клиент",
 	"New API Session...":                      "Новая API-сессия...",
 	"Import Postman, OpenAPI or cURL...":      "Импорт Postman, OpenAPI или cURL...",
