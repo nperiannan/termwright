@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { VarHover } from '../core/var-hover.service';
 import { ApiContext } from '../core/api-context.service';
 import { AIChat } from '../core/ai-chat.service';
@@ -55,7 +55,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
   selector: 'app-api-client',
   imports: [FormsModule, NgTemplateOutlet, SessionSelect, Combo, CodeArea, VarInput, ApiAuth],
   template: `
-  <div class="ac" [class.withvars]="varsOpen()" [style.--sw.px]="sideW()">
+  <div class="ac" [class.withvars]="varsOpen()" [style.--sw.px]="sideW()" [style.--vw.px]="varsW()">
     <div class="side">
       <div class="grip" (mousedown)="gripDown($event)" (dblclick)="setSideW(270)" title="Drag to change the width (double-click: back to the usual)" role="separator" aria-orientation="vertical"></div>
       <div class="card nav">
@@ -146,7 +146,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             <span [class]="'m ' + d.req.method">{{ d.req.method === 'DELETE' ? 'DEL' : d.req.method }}</span>
             <span class="nm" translate="no">{{ tabTitle(d.req) || 'Untitled Request' }}</span>
             @if (d.dirty) { <span class="dot" title="Not saved"></span> }
-            <a class="cx" (click)="closeTab(i, $event)" title="Close">✕</a>
+            <a class="cx" (click)="closeTab(i, $event)" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
           </div>
         }
         @if (view(); as vw) {
@@ -155,12 +155,13 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             <span class="nm" translate="no">{{ vw.name }}</span>
             @if (vw.kind === 'env' && envDirty()) { <span class="dot" title="Not saved"></span> }
             @if (vw.kind === 'spec' && specDirty()) { <span class="dot" title="Not saved"></span> }
-            <a class="cx" (click)="closeView($event)" title="Close">✕</a>
+            <a class="cx" (click)="closeView($event)" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
           </div>
         }
         <a class="nt" (click)="newTab(); viewOn.set(false)" title="New request">+</a>
         <span class="sp"></span>
       </div>
+      <div class="rtl" aria-hidden="true"></div>
       @if (viewOn() && view(); as vw) {
       <div class="card vpanel">
         @if (vw.kind === 'env') {
@@ -223,7 +224,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
         <button type="button" class="ib hl" [class.on]="varsOpen()" (click)="varsOpen.set(!varsOpen()); varsOpen() && refreshVars()" title="Variables in use: see and change their values, and where they come from" aria-label="Variables"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </span>
         <button type="button" (click)="save()" [title]="(draft().dirty ? 'Not saved - ' : '') + (draft().coll ? 'Save to the collection' : 'Save to a collection')" aria-label="Save" class="qi sv" [class.clean]="!draft().dirty"><!-- Icons8 Flat Color "download" (MIT) --><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><g fill="#1565C0"><path d="M24 37.1L13 24h22zM20 4h8v4h-8zm0 6h8v4h-8z"/><path d="M20 16h8v11h-8zM6 40h36v4H6z"/></g></svg>@if (draft().dirty) { <i class="nsd"></i> }</button>
-        <button type="button" class="qi" (click)="moreMenu($event)" title="Save As, Duplicate, Send and Download" aria-label="More"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+        <button type="button" class="qi" (click)="moreMenu($event)" title="Save As, Duplicate, Revert to Saved, Send and Download" aria-label="More"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
       <div class="bar">
         <app-combo class="meth" [class]="'meth m-' + draft().req.method" [value]="draft().req.method" (valueChange)="setMethod($event)" [options]="methodOpts" placeholder="GET" emptyText="Type a new method" name="method" label="Method" />
@@ -596,9 +597,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     </div>
 
     @if (varsOpen()) {
-      <div class="card varp">
-        <div class="ch"><b>Variables in request</b><span class="sp"></span><a class="x" (click)="varsOpen.set(false)" title="Close">✕</a></div>
+      <div class="card varp" [style.margin-top.px]="varAlign().top">
+        <div class="vgrip2" (mousedown)="varsGripDown($event)" (dblclick)="setVarsW(340)" title="Drag to change the width (double-click: back to the usual)" role="separator" aria-orientation="vertical"></div>
+        <div class="ch" [style.height.px]="varAlign().h1"><b>Variables in request</b><span class="sp"></span><a class="vx" (click)="varsOpen.set(false)" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div>
         <div class="vl">
+          <div class="vused" [style.min-height.px]="varAlign().h2">
           @for (n of usedVars(); track n) {
             @let v = varOf(n);
             <div class="vr" [class.no]="!v">
@@ -606,8 +609,9 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
               @if (v) { <span class="vv" translate="no">{{ v.secret ? '••••••••' : v.value }}</span><span class="vs">{{ v.source }}</span> }
               @else { <input class="vv" placeholder="Enter value" (input)="typeLocal(n, $any($event.target).value)" (change)="setLocal(n, $any($event.target).value)" (keydown.enter)="setLocal(n, $any($event.target).value)" title="Used by this tab's requests until you close it" /> }
             </div>
-          } @empty { <div class="mut pad">This request uses no {{ '{{variables}}' }}.</div> }
-          <div class="vh">All variables</div>
+          } @empty { <div class="mut pad vnone" [style.height.px]="varAlign().h2b">This request uses no {{ '{{variables}}' }}.</div> }
+          </div>
+          <div class="vh" [style.height.px]="varAlign().h3">All variables</div>
           @for (g of varGroups(); track g.src) {
             <div class="vg"><span class="badge" [class]="'badge s-' + g.src">{{ g.src[0].toUpperCase() }}</span> {{ srcName(g.src) }}</div>
             @for (v of g.vars; track v.name) { <div class="vr"><span class="vn" translate="no">{{ v.name }}</span><span class="vv" translate="no">{{ v.secret ? '••••••••' : v.value }}</span></div> }
@@ -646,10 +650,10 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
                   <tr><td><input type="checkbox" [ngModel]="!v.off" (ngModelChange)="v.off = !$event" /></td>
                     <td><input [(ngModel)]="v.key" placeholder="name" spellcheck="false" /></td>
                     <td>@if (v.secret) { <div class="fr"><input [type]="reveal().has($index) ? 'text' : 'password'" [(ngModel)]="v.value" [placeholder]="v.hasValue ? '•••••••• saved' : 'secret value'" autocomplete="new-password" />
-                        <a class="x" (click)="toggleReveal($index)" [title]="reveal().has($index) ? 'Hide' : 'Show what you typed'">{{ reveal().has($index) ? '🙈' : '👁' }}</a></div> }
+                        <a class="x ia" (click)="toggleReveal($index)" [title]="reveal().has($index) ? 'Hide' : 'Show what you typed'">@if (reveal().has($index)) { <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg> } @else { <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg> }</a></div> }
                       @else { <input [(ngModel)]="v.value" placeholder="value" spellcheck="false" /> }</td>
                     <td><input type="checkbox" [(ngModel)]="v.secret" /></td>
-                    <td><input [(ngModel)]="v.desc" placeholder="description" /></td><td class="vact"><a class="x" (click)="toggleVarEdit($index)" [title]="varEdit() === $index ? 'Close the editor' : 'Edit the variable: its whole value and description'">{{ varEdit() === $index ? '▴' : '✎' }}</a><a class="x" (click)="e.vars.splice($index, 1); varEdit.set(-1)" title="Remove the variable">✕</a></td></tr>
+                    <td><input [(ngModel)]="v.desc" placeholder="description" /></td><td class="vact"><a class="x ia" (click)="toggleVarEdit($index)" [class.on]="varEdit() === $index" [title]="varEdit() === $index ? 'Close the editor' : 'Edit the variable: its whole value and description'">@if (varEdit() === $index) { <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg> } @else { <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg> }</a><a class="x del" (click)="e.vars.splice($index, 1); varEdit.set(-1)" title="Remove the variable" aria-label="Remove"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></a></td></tr>
                   @if (varEdit() === $index) {
                     <tr class="vedit"><td></td><td colspan="5">
                       <label>Value @if (v.secret) { <span class="mut">{{ v.hasValue && !v.value ? '- a value is saved in the credential store (it is never shown). Type a new one to replace it; leave it empty to keep it.' : '- kept in the credential store' }}</span> }</label>
@@ -701,7 +705,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
             <table class="kv"><thead><tr><th></th><th>Variable</th><th>Value</th><th>Description</th><th></th></tr></thead><tbody>
               @for (v of c.vars ?? []; track $index) {
                 <tr><td><input type="checkbox" [ngModel]="!v.off" (ngModelChange)="v.off = !$event" /></td><td><input [(ngModel)]="v.key" spellcheck="false" /></td><td><input [(ngModel)]="v.value" spellcheck="false" /></td>
-                  <td><input [(ngModel)]="v.desc" /></td><td><a class="x" (click)="c.vars!.splice($index, 1)">✕</a></td></tr>
+                  <td><input [(ngModel)]="v.desc" /></td><td class="vact"><a class="x del" (click)="c.vars!.splice($index, 1)" title="Remove the variable" aria-label="Remove"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></a></td></tr>
               }
             </tbody></table>
             <button type="button" class="add" (click)="c.vars = [...(c.vars ?? []), { key: '', value: '' }]">+ Add Variable</button>
@@ -763,7 +767,7 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
   `,
   styles: [`
     :host { display: block; height: 100%; }
-    .ac.withvars { grid-template-columns: var(--sw, 270px) minmax(0, 1fr) 290px; }
+    .ac.withvars { grid-template-columns: var(--sw, 270px) minmax(0, 1fr) var(--vw, 340px); }
     .ac { height: 100%; display: grid; grid-template-columns: var(--sw, 270px) minmax(0, 1fr); gap: 2px; padding: 10px 12px; box-sizing: border-box; background: var(--bg); color: var(--text); font-size: 13px; position: relative; }
     .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; position: relative; }
     .grip { position: absolute; top: 0; bottom: 0; right: -5px; width: 8px; cursor: col-resize; z-index: 4; border-radius: 4px; }
@@ -867,7 +871,8 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .pill.wn { border-color: var(--warn); color: var(--warn); } .pill.bad { border-color: var(--danger); color: var(--danger); }
     .body { flex: 1; overflow: auto; min-height: 0; }
     table.kv { width: 100%; border-collapse: collapse; }
-    .vact { white-space: nowrap; } .vact .x { margin-left: 6px; } tr.vedit td { padding: 6px 4px 10px; } tr.vedit label { display: block; font-size: 11.5px; color: var(--muted); margin: 6px 0 3px; } tr.vedit textarea, tr.vedit input { width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); font-size: 12px; }
+    .vact { white-space: nowrap; width: 76px; text-align: right; } .vact a + a { margin-left: 6px; } .vact a { vertical-align: middle; }
+    a.x.ia { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); cursor: pointer; } a.x.ia:hover, a.x.ia.on { background: var(--hover); color: var(--text); } tr.vedit td { padding: 6px 4px 10px; } tr.vedit label { display: block; font-size: 11.5px; color: var(--muted); margin: 6px 0 3px; } tr.vedit textarea, tr.vedit input { width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); font-size: 12px; }
     .kv th { text-align: left; font-weight: 500; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); }
     .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
     .kv td:first-child { width: 22px; } .kv input:not([type=checkbox]) { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 12px; border-color: transparent; background: transparent; }
@@ -905,11 +910,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .npop .kv { width: 100%; border-collapse: collapse; } .npop .kv td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; } .npop .kv td:first-child { color: var(--muted); width: 120px; }
     .npop .bad { color: var(--danger, #f87171); }
     .lrow { display: flex; gap: 10px; align-items: center; margin: 4px 0 6px; } .lrow input { width: 80px; margin-left: 4px; }
-    /* The request's progress, in the gap between the request and the answer: a blue-violet streak with an arrow head while it waits, swept back right to left when it is cancelled. */
-    .pbar { position: absolute; left: 6px; right: 6px; height: 2px; margin-top: -2px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; clip-path: inset(-8px 0); filter: drop-shadow(0 0 2px color-mix(in srgb, var(--pb-c) 60%, transparent)); --pb-a: #3d6fb6; --pb-b: #7c6cf2; --pb-c: #c4b5ff; --pb-d: #fff; }
-    .pbar i { position: absolute; top: 0; bottom: 0; left: -35%; width: 35%; background: linear-gradient(90deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(0 35%, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 65%); animation: pbar .8s cubic-bezier(.45, 0, .25, 1) infinite; }
+    /* The request's progress, in the gap between the request and the answer: a blue streak with an arrow head while it waits, swept back right to left when it is cancelled. */
+    .pbar { position: absolute; left: 6px; right: 6px; height: 2px; margin-top: -2px; grid-row: 2; align-self: start; z-index: 5; pointer-events: none; clip-path: inset(-8px 0); filter: drop-shadow(0 0 1px color-mix(in srgb, var(--pb-c) 70%, transparent)); --pb-a: #2f5fa8; --pb-b: #4a82dc; --pb-c: #6f9ff0; --pb-d: #9cc0ff; }
+    .pbar i { position: absolute; top: 0; bottom: 0; left: -35%; width: 35%; background: linear-gradient(90deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(0 35%, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 65%); animation: pbar 1.25s cubic-bezier(.45, 0, .25, 1) infinite; }
     .pbar.back i { left: 100%; background: linear-gradient(270deg, transparent, var(--pb-a) 45%, var(--pb-b) 80%, var(--pb-c) 95%, var(--pb-d)); clip-path: polygon(100% 35%, 6px 0, 0 50%, 6px 100%, 100% 65%); animation: pbarBack .45s cubic-bezier(.5, 0, .75, 0) forwards; }
-    :host-context(.light) .pbar { --pb-a: #2c5aa0; --pb-b: #6a4fe0; --pb-c: #8f78ff; --pb-d: #4b2fc4; }
+    :host-context(.light) .pbar { --pb-a: #2c5aa0; --pb-b: #346fd0; --pb-c: #4a86e8; --pb-d: #1f56b8; }
     @keyframes pbar { 0% { left: -35%; } 100% { left: 100%; } }
     @keyframes pbarBack { 0% { left: 100%; } 100% { left: -35%; } }
     .sending { text-align: center; } .sending .rb { margin-top: 8px; }
@@ -946,16 +951,20 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .mons .rn { display: flex; align-items: center; gap: 6px; } .mons .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mons .m.MOCK { color: var(--accent); } .mdot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; } .mdot.ok { background: var(--ok); } .mdot.bad { background: var(--danger); } .mdot.off { opacity: .4; }
     .mons .hist { display: flex; gap: 2px; } .mons .hist i { width: 4px; height: 12px; border-radius: 1px; background: var(--ok); } .mons .hist i.bad { background: var(--danger); }
     .exr { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 4px; min-width: 0; } .exr .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .exr .st { font-weight: 600; color: var(--ok); } .exr .st.bad { color: var(--danger); }
-    .rtabs { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--border); min-height: 32px; overflow-x: auto; padding-left: 6px; }
+    .rtabs { display: flex; align-items: stretch; gap: 2px; min-height: 32px; overflow-x: auto; padding-left: 6px; }
+    /* the line under the request tabs ends in a rounded corner that turns down, with the radius of the cards */
+    .rtl { position: relative; height: 0; flex: none; }
+    .rtl::before { content: ''; position: absolute; left: 0; right: var(--r-lg, 9px); top: -1px; border-top: 1px solid var(--border); }
+    .rtl::after { content: ''; position: absolute; right: 0; top: -1px; width: var(--r-lg, 9px); height: var(--r-lg, 9px); box-sizing: border-box; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-top-right-radius: var(--r-lg, 9px); }
     .rt { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; max-width: 220px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
     .rt.on { color: var(--text); border-bottom-color: var(--accent); background: var(--panel); } .rt .nm { overflow: hidden; text-overflow: ellipsis; }
     .rt .m { min-width: 0; } .rt .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
-    .rt .cx { color: var(--faint); font-size: 11px; padding: 2px 4px; border-radius: 4px; visibility: hidden; } .rt:hover .cx, .rt.on .cx { visibility: visible; } .rt .cx:hover { background: var(--hover); color: var(--text); }
+    .rt .cx { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border-radius: 5px; color: var(--muted); opacity: .75; cursor: pointer; } .rt.on .cx, .rt:hover .cx { opacity: 1; } .rt .cx:hover { background: var(--hover); color: var(--text); }
     .nt { align-self: center; padding: 2px 10px; cursor: pointer; color: var(--muted); font-size: 16px; }
     .envb { align-self: center; height: 28px; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap; overflow: hidden; }
     .envb.on { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); } .cv { color: var(--muted); font-size: 10px; }
     .ib { align-self: center; height: 28px; padding: 0 9px; font: 600 12px var(--mono); margin-left: 6px; } .ib.on { color: var(--text); border-color: var(--line); background: var(--hover); } .ib { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
-    .crumb { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px 8px; min-width: 0; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+    .crumb { display: flex; align-items: center; gap: 8px; padding: 4px 6px 6px 8px; min-width: 0; } .crumb > app-session-select, .crumb > select, .crumb button { height: 28px; box-sizing: border-box; } .cc { color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
     .rn0 { border-color: transparent; background: transparent; font-weight: 600; min-width: 120px; flex: 0 1 360px; } .rn0:hover, .rn0:focus { border-color: var(--border); background: var(--input-bg); }
     .split-btn { display: inline-flex; } .split-btn > button:first-child:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .split-btn > .dd { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, #000 25%, transparent); padding: 0 7px; min-width: 0; }
@@ -1015,7 +1024,11 @@ interface Row { kind: 'folder' | 'req'; depth: number; folder?: string; name?: s
     .cl { display: grid; grid-template-columns: 70px 56px 1fr auto 70px; gap: 8px; padding: 3px 12px; cursor: pointer; } .cl:hover { background: var(--hover); }
     .cl .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cl .stt { color: var(--ok); } .cl.bad .stt { color: var(--danger); }
     .cd { padding: 4px 12px 8px 30px; background: var(--surface-2); word-break: break-all; } .cd pre { margin: 0; white-space: pre-wrap; } .cd .lg { color: var(--accent); }
-    .varp { min-width: 0; } .vl { overflow: auto; flex: 1; padding: 4px 0; }
+    .varp { min-width: 0; position: relative; display: flex; flex-direction: column; min-height: 0; align-self: stretch; } .vl { overflow: auto; flex: 1; padding: 0 0 4px; }
+    .varp .ch { box-sizing: border-box; padding: 0 8px 0 14px; } .varp .vnone { display: flex; align-items: center; padding: 0 14px; margin: 0; box-sizing: border-box; }
+    .varp .vused { box-sizing: border-box; } .varp .vh { box-sizing: border-box; display: flex; align-items: center; margin-top: 0; padding: 0 14px; border-bottom: 1px solid var(--line); }
+    a.vx { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); cursor: pointer; } a.vx:hover { background: var(--hover); color: var(--text); }
+    .vgrip2 { position: absolute; top: 0; bottom: 0; left: -5px; width: 8px; cursor: col-resize; z-index: 4; border-radius: 4px; } .vgrip2:hover, .vgrip2:active { background: color-mix(in srgb, var(--accent) 35%, transparent); }
     .vr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 4px 12px; font: 12px var(--mono); }
     .vr .vn { overflow: hidden; text-overflow: ellipsis; } .vr .vv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); } .vr.no .vn { color: var(--danger); }
     .vr input.vv { min-height: 24px; padding: 1px 6px; font: 12px var(--mono); } .vs { font: 10.5px var(--ui-font, sans-serif); color: var(--faint); }
@@ -1322,6 +1335,8 @@ export class ApiClient implements OnInit, OnDestroy {
     // the {{variable}} hover boxes of the variable fields read and set these
     effect(() => { const l = this.varList(), env = this.envName(); untracked(() => { this.vh.vars.set(l); this.vh.target.set(env ? 'environment ' + env : 'globals'); this.vh.setter = (n, v) => this.setVarValue(n, v); }); });
     effect(() => { if (this.visible()) this.apiCtx.get = this.ctxFn; });
+    // the variables panel follows the rows of the request (its name row, the URL row, the request's tabs)
+    effect(() => { if (this.varsOpen()) { this.reqH(); this.viewOn(); this.active(); requestAnimationFrame(() => this.alignVars()); } });
     effect(() => { this.draftKey(); untracked(() => this.genNote.set('')); });
     effect(() => { if (this.ui.apiImportAsked() && this.visible()) { this.importOpen.set(true); this.ui.apiImportAsked.set(0); } });
   }
@@ -1398,7 +1413,7 @@ export class ApiClient implements OnInit, OnDestroy {
     if (i >= 0) {
       this.switchTab(i);
       // its tab has changes that are not saved: say so, with the way back to the saved request
-      if (this.draft().dirty) this.ui.toast(tr('{0} has changes that are not saved - the collection still has the saved request.', r.name || r.url), 'info', 8000, [{ label: tr('Revert to Saved'), run: () => this.revert() }]);
+      if (this.draft().dirty) void this.askUnsaved(r);
       return;
     }
     this.openDraft(mkDraft(withQuery(structuredClone(r)), c.id, r.id ?? ''));
@@ -1650,7 +1665,43 @@ export class ApiClient implements OnInit, OnDestroy {
     if (!r) return ev;
     return { preventDefault: () => ev.preventDefault(), stopPropagation: () => ev.stopPropagation(), clientX: r.left, clientY: r.bottom + 4 } as unknown as MouseEvent;
   }
-  moreMenu(ev: MouseEvent) { this.saveMenu(this.under(ev), [{ label: 'Revert to Saved', icon: 'undo', disabled: !this.draft().dirty || !this.savedReq(), action: () => this.revert() }, { separator: true }, { label: 'Send and Download', icon: 'download', disabled: !this.draft().req.url.trim() || this.busy(), action: () => void this.send(true) }]); }
+  /** ⋯ beside Save: Save is the button itself, so the menu has the other ways. */
+  moreMenu(ev: MouseEvent) {
+    this.ui.showMenu(this.under(ev), [{ label: 'Save As…', icon: 'save-as-c', action: () => this.askSave() },
+      { label: 'Duplicate in a New Tab', icon: 'copy', action: () => this.openDraft(mkDraft(structuredClone({ ...this.draft().req, id: undefined, name: (this.draft().req.name || '') + ' copy' }), '', '', true)) },
+      { label: 'Revert to Saved', icon: 'undo-c', disabled: !this.draft().dirty || !this.savedReq(), action: () => this.revert() },
+      { separator: true }, { label: 'Send and Download', icon: 'download', disabled: !this.draft().req.url.trim() || this.busy(), action: () => void this.send(true) }]);
+  }
+  // ---- the variables panel: as wide as you make it, its rows in line with the rows of the request ----
+  readonly varsW = signal(readNum('tw.api.varsW', 340));
+  setVarsW(w: number) { this.varsW.set(Math.round(Math.max(260, Math.min(w, Math.max(300, window.innerWidth * 0.45))))); try { localStorage.setItem('tw.api.varsW', String(this.varsW())); } catch { /* not kept */ } }
+  varsGripDown(e: MouseEvent) {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = this.varsW();
+    const move = (m: MouseEvent) => this.varsW.set(Math.round(Math.max(260, Math.min(w0 + x0 - m.clientX, window.innerWidth * 0.45))));
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); document.body.style.cursor = ''; this.setVarsW(this.varsW()); };
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  }
+  /** Offsets that put the panel's title on the row of the request's name, its first row on the URL row and
+   *  "All variables" on the row of the request's tabs (when the request uses at most one variable). */
+  readonly varAlign = signal({ top: 0, h1: 40, h2: 40, h2b: 34, h3: 37 });
+  private readonly hostEl = inject(ElementRef<HTMLElement>);
+  @HostListener('window:resize') protected onResize() { if (this.varsOpen()) this.alignVars(); }
+  private alignVars = () => {
+    const q = (s: string) => (this.hostEl.nativeElement as HTMLElement).querySelector<HTMLElement>(s)?.getBoundingClientRect();
+    const main = q('.ac > .main'), crumb = q('.crumb'), bar = q('.bar'), tabs = q('.split > .card.req > .tabs');
+    if (!main || !crumb || !bar || !tabs) return;
+    const v = { top: Math.round(crumb.top - main.top), h1: Math.round(crumb.height), h2: Math.round(tabs.top - bar.top), h2b: Math.round(bar.height), h3: Math.round(tabs.height) };
+    const o = this.varAlign();
+    if (v.top !== o.top || v.h1 !== o.h1 || v.h2 !== o.h2 || v.h2b !== o.h2b || v.h3 !== o.h3) this.varAlign.set(v);
+  };
+  /** The request was opened again from its collection while its tab has changes that are not saved: load the saved request (the changes are lost) or keep them. */
+  private async askUnsaved(r: HRequest) {
+    if (await this.ui.confirm(tr('Unsaved Changes'),
+      tr('{0} has unsaved changes. Do you want to load it from the collection?\n\nYes loads the saved request and your changes are lost. To keep them, choose Cancel and save them with the Save button.', r.name || r.url),
+      tr('Yes, Load'), true)) this.revert();
+  }
   /** The request as it is saved in its collection (undefined: not in a collection). */
   private savedReq(): HRequest | undefined { const d = this.draft(); return d.coll ? this.colls().find(c => c.id === d.coll)?.requests?.find(r => r.id === d.id) : undefined; }
   /** Drops the changes of this tab: the request as it is saved in its collection. */
@@ -1666,10 +1717,7 @@ export class ApiClient implements OnInit, OnDestroy {
     this.ui.showMenu(this.under(ev), [{ label: this.sessEnvName() + ' values (the session\'s own)', icon: !this.env() ? 'check' : '', action: () => set('') },
       { label: 'Production values', icon: this.env() === 'production' ? 'check' : '', action: () => set('production') }]);
   }
-  saveMenu(ev: MouseEvent, extra: MenuItem[] = []) {
-    this.ui.showMenu(ev, [{ label: 'Save', icon: 'save', action: () => void this.save() }, { label: 'Save As…', icon: 'save', action: () => this.askSave() },
-      { separator: true }, { label: 'Duplicate in a New Tab', icon: 'copy', action: () => this.openDraft(mkDraft(structuredClone({ ...this.draft().req, id: undefined, name: (this.draft().req.name || '') + ' copy' }), '', '', true)) }, ...extra]);
-  }
+
   snippetMenu(ev: MouseEvent) {
     const pre = this.scriptTab() === 'pre';
     this.ui.showMenu(ev, (pre ? PRE_SNIPPETS : SNIPPETS).map(sn => ({ label: sn.l, icon: '', action: () => {

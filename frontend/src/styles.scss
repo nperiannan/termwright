@@ -73,6 +73,16 @@ select:where([multiple], [size]:not([size="1"])) { -webkit-appearance: auto; app
   .lb { overflow: hidden; text-overflow: ellipsis; }
   .grp { padding: 8px 8px 3px var(--tx, 8px); font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); } }
 input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--accent); margin: 0; }
+/* check boxes (0.48.1): 16px, rounded, denim with a white tick - the same in every table and list (switches excepted) */
+input[type=checkbox]:not(:is(.checks, .inline-check, .sw, .grid3) input):not(.tw-native) {
+  -webkit-appearance: none; appearance: none; flex: none; box-sizing: border-box; width: 16px; height: 16px; min-height: 0; padding: 0; vertical-align: middle;
+  border: 1.5px solid var(--border); border-radius: 4px; background: var(--input-bg); display: inline-grid; place-items: center; cursor: pointer; transition: background .12s, border-color .12s;
+  &::after { content: ''; width: 8px; height: 4px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); opacity: 0; }
+  &:hover:not(:disabled) { border-color: var(--accent); }
+  &:checked, &:indeterminate { background: var(--primary); border-color: var(--primary); &::after { opacity: 1; } }
+  &:indeterminate::after { width: 8px; height: 0; border-left: 0; transform: none; }
+  &:disabled { opacity: .45; cursor: default; }
+  &:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; } }
 input.short { width: 100px; }
 .mono { font-family: var(--mono); }
 .swatch { width: 40px; padding: 2px; height: 26px; }

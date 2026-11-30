@@ -9,6 +9,13 @@ const FILLS: Record<string, string> = {
   hosts: 'M4 4h16v5H4zM4 10.5h16v5H4z',
 };
 
+// colour icons (Icons8 Flat Color Icons, MIT - see NOTICE), 48x48: [fill, path]
+const COLOR: Record<string, [string, string][]> = {
+  'save-c': [['#1565C0', 'M24 37.1L13 24h22zM20 4h8v4h-8zm0 6h8v4h-8z'], ['#1565C0', 'M20 16h8v11h-8zM6 40h36v4H6z']],
+  'save-as-c': [['#90CAF9', 'M40 45H8V3h22l10 10z'], ['#E1F5FE', 'M38.5 14H29V4.5z'], ['#1976D2', 'M16 21h17v2H16zm0 4h13v2H16zm0 4h17v2H16zm0 4h13v2H16z']],
+  'undo-c': [['#00BCD4', 'M5 18L19 6.3v23.4z'], ['#00BCD4', 'M28 14H16v8h12c2.8 0 5 2.2 5 5s-2.2 5-5 5h-3v8h3c7.2 0 13-5.8 13-13s-5.8-13-13-13']],
+};
+
 const PATHS: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   // title-bar session list: small tiles with lines
@@ -137,14 +144,16 @@ const PATHS: Record<string, string> = {
 
 @Component({
   selector: 'app-icon',
-  template: `<svg viewBox="0 0 24 24" [attr.width]="size()" [attr.height]="size()" fill="none" stroke="currentColor"
-    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">@if (duo() && f()) { <path [attr.d]="f()" fill="currentColor" fill-opacity=".28" stroke="none" /> }<path [attr.d]="d()" /></svg>`,
+  template: `@if (col(); as c) { <svg viewBox="0 0 48 48" [attr.width]="size()" [attr.height]="size()" aria-hidden="true">@for (p of c; track $index) { <path [attr.d]="p[1]" [attr.fill]="p[0]" /> }</svg> }
+    @else { <svg viewBox="0 0 24 24" [attr.width]="size()" [attr.height]="size()" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">@if (duo() && f()) { <path [attr.d]="f()" fill="currentColor" fill-opacity=".28" stroke="none" /> }<path [attr.d]="d()" /></svg> }`,
   styles: [`:host { display: inline-flex; line-height: 0; } svg { display: block; }`],
 })
 export class Icon {
   readonly name = input.required<string>();
   readonly size = input<number>(16);
   readonly d = computed(() => PATHS[this.name()] ?? '');
+  readonly col = computed(() => COLOR[this.name()] ?? null);
   /** two-tone: its filled parts in a light tint */
   readonly duo = input(false);
   readonly f = computed(() => FILLS[this.name()] ?? '');
